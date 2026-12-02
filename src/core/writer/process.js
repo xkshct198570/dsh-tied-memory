@@ -34,7 +34,12 @@ export function validAtOf(event, ts) {
   return Number.isFinite(n) && n > 0 && n <= ts ? n : ts
 }
 
-export function insertNodeRow(db, event, text, { ts, validAt, source, origin, level, memoryType, layer, expiredAt }) {
+/**
+ * 插一个 active 节点（内部用）：字段全填，双时态 valid_at 置为本次决策时间。
+ * `vectorState` 由调用方按 `embed.enabled` 决定：开启→`pending`（异步回填），关闭→`none`。
+ * @returns {string} 节点 id
+ */
+export function insertNodeRow(db, event, text, { ts, validAt, source, origin, level, memoryType, layer, expiredAt, vectorState = 'none' }) {
   const ident = normalizeIdentity(event?.identity)
   const hash = contentHash(text)
   // v3：规则置顶随事件下传；只有显式 1/true 才算置顶（导入/旧调用方默认 0）。
@@ -52,10 +57,11 @@ export function insertNodeRow(db, event, text, { ts, validAt, source, origin, le
   db.prepare(`INSERT INTO nodes
     (id,text,text_hash,text_bigrams,level,memory_type,source,status,role_id,user_id,workspace,tags,
      context_note,weight,pinned,layer,hits,vector_state,origin,trace_id,valid_at,expired_at,created_at,updated_at)
-    VALUES (?,?,?,?,?,?,?,'active',?,?,?,?,?,1,?,?,0,'none',?,?,?,?,?,?)`).run(
+    VALUES (?,?,?,?,?,?,?,'active',?,?,?,?,?,1,?,?,0,?,?,?,?,?,?,?)`).run(
     id, text, hash, bigrams(text), level, memoryType, source,
     ident.roleId, ident.userId, ident.workspace,
     JSON.stringify(normalizeTags(event?.tags)), '', pinned, validLayer(layer),
+    vectorState === 'pending' ? 'pending' : 'none',
     origin, String(event?.traceId ?? ''),
     validAt, expiredAt, ts, ts,
   )
@@ -74,7 +80,7 @@ export function insertNodeRow(db, event, text, { ts, validAt, source, origin, le
  * 因此先读 `privacy.redact`，缺失才回落 `write.redact`——保留直连 write 段的旧调用方。
  *
  * @param {object|((() => object))|null|undefined} config
- * @returns {{ mode: 'shadow'|'auto', maxChars: number, dailyCap: number, protect: boolean, redact: boolean }}
+ * @returns {{ mode: 'shadow'|'auto', maxChars: number, dailyCap: number, protect: boolean, redact: boolean, ignorePatterns: string[], semanticJudge: 'off'|'embed' }}
  */
 function resolveConfig(config) {
   const c = value(config)
@@ -92,6 +98,7 @@ function resolveConfig(config) {
     dailyCap: finite(value(w.dailyCap), 200),
     protect: value(w.protect) !== false,
     redact,
+    semanticJudge: value(w.semanticJudge) === 'embed' ? 'embed' : 'off',
     ignorePatterns: Array.isArray(w.ignorePatterns)
       ? w.ignorePatterns.map((item) => String(item ?? '').trim()).filter(Boolean)
       : [],
@@ -201,6 +208,9 @@ export function processEvent(db, event, config = {}) {
  */
 function processEventInTx(db, event, config = {}) {
   const options = resolveConfig(config)
+  // 语义回填（补完 S2）：embed 显式开启时新节点标 pending，由 vector job 异步回填；
+  // 关闭时恒 none，与 0.8.3 行为一致（零算力、零回归）。
+  const embedOn = Boolean(value(config?.embed)?.enabled)
   // 调用方（仅 backend.write 的内部参数）可以对**单条**事件选择写入策略：
   // - `__forceShadow` 或 `__ingest.mode='review'`：强制 shadow，跳过价值闸（=0.7.3 行为，可回退）；
   // - `__ingest.mode='auto'`：先过价值闸/歧义闸，放行项强制 auto + reviewToCandidate（不依赖全局 reviewMode）；
@@ -261,13 +271,15 @@ function processEventInTx(db, event, config = {}) {
       // 正文改写必须留 evolution（审计 P2-F6）：影子审阅 accept 的 MERGE 有留痕，
       // auto 路径旧实现只有 writes，没有 evolution，两条路径的回溯口径不一致。
       const before = db.prepare('SELECT text FROM nodes WHERE id=?').get(targetId) || {}
+      // 正文改写后旧向量必失效：embed 开启时置 pending 重算（关闭时不动列，保持数据面）。
+      const vecReset = embedOn ? ", vector_state='pending', embedding=NULL" : ''
       try {
         withTx(db, () => {
           if (expiredAt !== null) {
-            db.prepare('UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, expired_at=?, updated_at=? WHERE id=?')
+            db.prepare(`UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, expired_at=?, updated_at=?${vecReset} WHERE id=?`)
               .run(text, contentHash(text), bigrams(text), expiredAt, ts, targetId)
           } else {
-            db.prepare('UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, updated_at=? WHERE id=?')
+            db.prepare(`UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, updated_at=?${vecReset} WHERE id=?`)
               .run(text, contentHash(text), bigrams(text), ts, targetId)
           }
           if (String(before.text ?? '') !== text) {
@@ -300,6 +312,7 @@ function processEventInTx(db, event, config = {}) {
         level: validLevel(event?.level),
         memoryType: validMemoryType(event?.memory_type),
         layer: event?.layer ?? null,
+        vectorState: embedOn ? 'pending' : 'none',
         expiredAt: validExpiredAt(event?.expired_at),
       }))
     } catch (err) {
@@ -326,6 +339,7 @@ function processEventInTx(db, event, config = {}) {
           level: validLevel(event?.level),
           memoryType: validMemoryType(event?.memory_type),
           layer: event?.layer ?? null,
+        vectorState: embedOn ? 'pending' : 'none',
           expiredAt: validExpiredAt(event?.expired_at),
         })
       } catch (err) {

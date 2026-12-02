@@ -4,7 +4,7 @@
 
 给 DeepSeek Harness 会话加一层**可查、可审、可迁移的本地长期记忆**：对话前自动召回相关记忆并注入上下文，平时在面板里查看、编辑、导入导出。
 
-> 当前版本 **0.8.3**：本地 SQLite 记忆库、对话自动召回、六页签面板、写入审计与采纳信号、双轨同步与 outbox、观测指标与日报、旧库迁移审计；规则真源在 `~/.dsh/rules`（提案制、plan/apply、墓碑编号、健康检查）；收尾时一次有界提炼，产出候选/规则提案/无原文报告；v2 增加会话选择、点击即排队（202+进度）、自动收尾开关与逐会话跳过，以及默认关闭的整合（Reconcile）复核。0.8.0 增加普通记忆自动入库、模型侧五个 `memory_*` 工具、记忆分层（`fact`/`lesson`/`user`）与首轮画像，以及「回合工具步 ≥7 或空闲」的自动反思（默认关，可用峰时窗口抑制）。0.8.1 让 jobs 终态不再保留正文、自动反思日限跨重启仍生效、手动反思缺身份时给出可行动文案，并给 `memory_*` 写入补上分层。0.8.2 把判重候选扩为「最近 300 ∪ 全文检索 12 条」（上限 312；相似度 ≥0.35 且共享检索词 ≥2 时只产 `paraphrase_suspect` 候选，不再静默新增），新增 keeper 单实例租约与单 handler 硬超时，并把语义召回（embed）在代码层封存、数据面保留。0.8.3 修三处 live 接线：keeper 租约在 backend 开库前就落锁、会话身份就绪后概览立刻重取召回、`rules/health` 的 AGENTS 摘要改按内容判陈旧（不再被 mtime 误报）。
+> 当前版本 **0.9.0**：本地 SQLite 记忆库、对话自动召回、六页签面板、写入审计与采纳信号、双轨同步与 outbox、观测指标与日报、旧库迁移审计；规则真源在 `~/.dsh/rules`（提案制、plan/apply、墓碑编号、健康检查）。0.9.0 解封语义召回：`embed` 组回到面板（默认关），查询向量与关键词两路融合（余弦过阈值才收），回填在后台跑、失败可见；新增 60 条语义评测（`scripts/eval-semantic.mjs`）与同义判重付费半（`write.semanticJudge=embed`，默认关，只产审核候选）。0.8.x 的分层/首轮画像/自动反思/收尾/判重并集/单实例租约全保留。
 > 运行要求：DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0`（内置 SQLite）。
 
 ## 亮点
@@ -88,7 +88,7 @@
 | 模型工具 | 对话里直接读写记忆 | `tools.enabled=true`、`tools.maxWritesPerTurn=5`（remember/update/forget 每回合尝试上限） |
 | 收尾 | 会话结束沉淀 | `enabled=true`、`explicit=true`、`idle=false`、`disposed=false`（后台两路默认关）、`idleMinutes=10`、`maxItems=8`、`ingest.mode=auto`（durable 自动入库 / review 全部先审）、`ingest.minConfidence=0.55`、`ingest.dropTaskInstructions=true`、`maxRunsPerDay=6`（只限自动）、`retentionDays=180`、`report=true`、`model=''`、`maxMaterialChars=12000` |
 | 巩固 | 定期合并 | `enabled=true`、`intervalHours=6` |
-| 向量 | 语义检索 | `enabled=false`、`endpoint=''`、`model=''`、`batch=16`（当前版本未接外部嵌入服务） |
+| 语义召回 | 向量检索 | `enabled=false`、`endpoint=''`（Ollama `…/api/embed` 或 OpenAI `…/v1/embeddings`）、`model=''`、`batch=16`、`timeoutMs=2000`、`queryTimeoutMs=800`、`minCos=0.55`、`backfillBatches=64`；开启后后台回填，查询超时本轮退回关键词 |
 | 隐私 | 脱敏与保留 | `redact=true`、`retentionDays=0`（0 = 不自动清理） |
 | 关系 | 1 跳扩散 | `diffusion=true`、`minConf=0.6` |
 | 同步 | 与外部网关双轨 | `enabled=false`、`mode='off'`、`intervalMin=15`、`httpTimeoutMs=800`、`batch=100`、`dryRun=true`；`bridgeUrl=''` 由 profile 注入，不在面板编辑 |
@@ -102,7 +102,7 @@
   `GET /stats`、`GET /recent`、`POST /search`、`POST /recall`、`POST /write`、`GET /version`。
   若在 DSH 凭据里配了 `WHALE_MEMORY_TOKEN`（也接受同名环境变量），请求会带 `Authorization: Bearer …`；没配就不带。
 - **默认零外部请求**：`backend.mode=local`（默认）时插件不发起任何网络请求；遥测不存在。
-- **模型调用**：反思默认关闭；开启后会调用 DSH 当前模型提炼记忆（会产生模型 token 成本）。会话收尾默认开：每次至多一次模型调用，自动触发每日上限 6 次；在设置「收尾沉淀」可关或调低。`embed` 目前只定义开关，未接外部嵌入服务，不会发请求。
+- **模型调用**：反思默认关闭；开启后会调用 DSH 当前模型提炼记忆（会产生模型 token 成本）。会话收尾默认开：每次至多一次模型调用，自动触发每日上限 6 次；在设置「收尾沉淀」可关或调低。`embed` 默认关闭；显式开启后会向你所填的 endpoint 发 embedding 请求（本机 Ollama 零 API 费），向量只存本机两列。
 - **关掉 / 卸载影响**：插件停止召回，**数据不会自动删除**，仍留在 `$DSH_HOME/whale-memory`；重装后继续可读。要彻底删除：先导出备份，停掉 DSH，再删除该目录。
 - 面板 API 默认只接受回环请求；`panel.allowRemote` 打开后只额外放行 `webServer.host` 这个绑定地址的**只读**请求（检索/列表/详情；不含整库导出与任何写操作，身份覆盖参数对非回环请求无效），风险自负。
 

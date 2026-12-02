@@ -1,0 +1,137 @@
+/**
+ * 职责：向量回填 job（`vector` kind 的实现）——取 pending 批 → embed → 写 BLOB/状态机。
+ * 依赖方向：core/embed → core/embed/store + provider；不触 FTS、不改召回。
+ *
+ * 失败语义：单批失败标 `failed` 并返回可判定 error（job 仍 done，面板计数可见），
+ * 不抛异常反复重试烧算力；到 `MAX_VECTOR_ATTEMPTS` 后 pendingRows 自动跳过。
+ * 换模型/维度：`vector_meta` 与目标不一致 → 全量置 pending 重算（一次，不循环）。
+ */
+import { embedConfig, embedTexts } from './provider.js'
+import {
+  currentVectorMeta,
+  ensureVectorMeta,
+  markFailed,
+  pendingRows,
+  resetVectorsForModel,
+  vectorCounts,
+  writeVectors,
+} from './store.js'
+
+/**
+ * 跑回填：最多 `maxBatches` 批（每批 `embed.batch`），直到无 pending。
+ * @param {{
+ *   store: { withDb: (fn:(db:any)=>any)=>any },
+ *   config?: object,
+ *   log?: (msg:string)=>void,
+ *   maxBatches?: number,
+ * }} deps
+ * @returns {Promise<{ skipped?:string, scanned:number, embedded:number, failed:number, reset:number, remaining:number, error?:string }>}
+ */
+export async function runVectorBackfill({ store, config = {}, log = () => {}, maxBatches = 8 }) {
+  const cfg = embedConfig(config)
+  if (!cfg.enabled) return { skipped: 'disabled', scanned: 0, embedded: 0, failed: 0, reset: 0, remaining: 0 }
+  if (!cfg.endpoint || !cfg.model) {
+    log('[whale-memory] vector backfill skipped: endpoint/model empty')
+    return { skipped: 'not_configured', scanned: 0, embedded: 0, failed: 0, reset: 0, remaining: 0 }
+  }
+
+  let scanned = 0
+  let embedded = 0
+  let failed = 0
+  let reset = 0
+  const batches = Math.max(1, Math.min(64, Math.trunc(Number(maxBatches) || 8)))
+
+  for (let i = 0; i < batches; i += 1) {
+    const taken = store.withDb((db) => {
+      ensureVectorMeta(db)
+      return { rows: pendingRows(db, { limit: cfg.batch }), meta: currentVectorMeta(db) }
+    })
+    if (!taken.rows.length) break
+
+    // 换模型：meta 记的是旧模型 → 全量重算；本批下一轮自然重取。
+    if (taken.meta && taken.meta.model !== cfg.model) {
+      const { reset: n } = store.withDb((db) => resetVectorsForModel(db))
+      reset += n
+      log(`[whale-memory] vector model changed ${taken.meta.model} -> ${cfg.model}; reset=${n}`)
+      continue
+    }
+
+    scanned += taken.rows.length
+    let result
+    try {
+      result = await embedTexts(config, taken.rows.map((r) => r.text))
+    } catch (err) {
+      store.withDb((db) => markFailed(db, taken.rows.map((r) => r.id)))
+      failed += taken.rows.length
+      log(`[whale-memory] vector backfill batch failed: ${err?.code || err?.message || err}`)
+      return { scanned, embedded, failed, reset, remaining: remainingPending(store), error: String(err?.code || 'embed_failed') }
+    }
+
+    // 维度变化（模型名没变但输出维度变了）：清 meta 重算，不在旧维度上写脏数据。
+    if (taken.meta && taken.meta.dim !== result.dim) {
+      const { reset: n } = store.withDb((db) => resetVectorsForModel(db))
+      reset += n
+      log(`[whale-memory] vector dim changed ${taken.meta.dim} -> ${result.dim}; reset=${n}`)
+      continue
+    }
+
+    let written
+    try {
+      written = store.withDb((db) => writeVectors(db, {
+        model: result.model,
+        dim: result.dim,
+        items: taken.rows.map((r, idx) => ({ id: r.id, vector: result.vectors[idx] })),
+      }))
+    } catch (err) {
+      store.withDb((db) => markFailed(db, taken.rows.map((r) => r.id)))
+      failed += taken.rows.length
+      log(`[whale-memory] vector write failed: ${err?.message || err}`)
+      return { scanned, embedded, failed, reset, remaining: remainingPending(store), error: 'vector_write_failed' }
+    }
+    embedded += written.written
+    // 本批有节点被并发删除时 written < rows.length：少写不算失败，下一轮不会重取。
+  }
+
+  const remaining = remainingPending(store)
+  if (scanned > 0) log(`[whale-memory] vector backfill scanned=${scanned} embedded=${embedded} failed=${failed} reset=${reset} remaining=${remaining}`)
+  return { scanned, embedded, failed, reset, remaining }
+}
+
+/**
+ * maintenance 入队助手：只在显式开启、确有 pending、队列无在飞 vector 时入队（本地模型零 API 费）。
+ * @param {{ enqueue: (kind:string, payload:object)=>number }} keeper
+ * @param {{ store: { withDb:(fn:(db:any)=>any)=>any }, config?: object, log?: (msg:string)=>void }} deps
+ * @returns {boolean} 是否入队
+ */
+export function maybeEnqueueBackfill(keeper, { store, config = {}, log = () => {} }) {
+  const cfg = embedConfig(config)
+  if (!cfg.enabled) return false
+  try {
+    const pending = store.withDb((db) => {
+      ensureVectorMeta(db)
+      return vectorCounts(db).pending
+    })
+    if (pending <= 0) return false
+    const inflight = store.withDb((db) => Number(db.prepare(
+      "SELECT count(*) AS n FROM jobs WHERE kind='vector' AND state IN ('queued','running')").get()?.n || 0))
+    if (inflight > 0) return false
+    keeper.enqueue('vector', { reason: 'maintenance' })
+    return true
+  } catch (err) {
+    log(`[whale-memory] vector enqueue skipped: ${err?.message || err}`)
+    return false
+  }
+}
+
+/**
+ * 剩余待回填数（面板/日志用；读失败返回 -1，不假装 0）。
+ * @param {{ withDb: (fn:(db:any)=>any)=>any }} store
+ * @returns {number}
+ */
+function remainingPending(store) {
+  try {
+    return store.withDb((db) => vectorCounts(db).pending)
+  } catch {
+    return -1
+  }
+}

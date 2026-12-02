@@ -2,7 +2,7 @@
  * schema v7 契约：`nodes.layer` 加法迁移 + 迁移前快照 fail-closed + health 原因可见。
  *
  * 判据（架构书 §5.7.1）：
- * - v6 库升级：只加列、节点数不变、旧行 `layer=NULL`、`schema_version=7`、幂等两遍只快照一次；
+ * - v6 库升级：只加列、节点数不变、旧行 `layer=NULL`、`schema_version=当前 SCHEMA_VERSION`、幂等两遍只快照一次；
  * - 快照失败（`backup/` 是文件）→ 抛 `migration_backup_failed:<reason>` 且**不迁移**（版本仍 6、无 layer 列）；
  * - 阻断是进程内记忆的：修好磁盘后同一 backend 不自动重试（每步重跑 VACUUM 是自愈死循环）；
  * - `/stats` 返回 502 且 error 带完整原因（面板离线卡按 errText 原样显示）。
@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { closeDb, openDb } from '../../src/core/db.js'
+import { SCHEMA_VERSION } from '../../src/core/schema.js'
 import { LocalBackend } from '../../src/core/backend.js'
 import { createRoutes } from '../../src/host/routes.js'
 
@@ -62,7 +63,7 @@ test('v6→v7：只加 layer 列，节点数不变、旧行 NULL、版本 7、�
 
   const db = openDb(dir)
   try {
-    assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), '7')
+    assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), String(SCHEMA_VERSION))
     assert.ok(nodeColumns(dir).includes('layer'), '迁移后 nodes 必须有 layer 列')
     const rows = db.prepare('SELECT id,layer FROM nodes ORDER BY id').all()
     assert.deepEqual(rows.map((r) => [r.id, r.layer]), [['n1', null], ['n2', null]], '旧行不得被填值')
@@ -164,7 +165,7 @@ test('版本行缺失 + 有数据 + 无 layer：仍必须先快照再迁移（�
   try {
     assert.equal(Number(db.prepare('SELECT count(*) AS n FROM nodes').get().n), 2)
     assert.ok(nodeColumns(dir).includes('layer'))
-    assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), '7')
+    assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), String(SCHEMA_VERSION))
     assert.equal(db.migrationBackup?.performed, true, '带数据的库必须先留快照')
     assert.equal(readdirSync(join(dir, 'backup')).filter((name) => BACKUP_RE.test(name)).length, 1)
   } finally { closeDb(db) }
@@ -197,7 +198,7 @@ test('全新空目录：没有可回滚数据，不产生迁移快照', (t) => {
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const db = openDb(dir)
   try {
-    assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), '7')
+    assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), String(SCHEMA_VERSION))
     assert.equal(readdirSync(dir).includes('backup'), false, '空库首建不该留空快照')
   } finally { closeDb(db) }
 })

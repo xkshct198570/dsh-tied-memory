@@ -142,6 +142,11 @@ async function opSearch(msg) {
       // 与 client.search 成对：漏一个就会让 advanced.worker 下的扩散开关哑掉。
       diffusion: msg?.diffusion,
       minConf: msg?.minConf,
+      // 语义一路：父线程已预取 queryVector；漏传＝embed 开启后 worker 路径静默退化。
+      queryVector: msg?.queryVector,
+      embedMinCos: msg?.embedMinCos,
+      embedBoost: msg?.embedBoost,
+      embedTopN: msg?.embedTopN,
     }
     const result = await run(db, opts)
     return { op: 'search', result }

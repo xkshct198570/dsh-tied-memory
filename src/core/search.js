@@ -22,6 +22,8 @@ import { normalize } from './tokenize.js'
 import { now } from './db.js'
 import { HOP_FACTOR, clamp01, expandOneHop } from './relations.js'
 import { candidateSelect } from '../shared/candidate-fields.js'
+import { fuseSemantic } from './embed.js'
+import { levelRank, scoreRow } from './score.js'
 
 /** FTS 失败观测：检索层 fail-open，但不能"零命中还全绿"——计数进 /stats health。 */
 export const ftsStats = { errors: 0, last_error: '', last_at: 0, capped: 0 }
@@ -31,11 +33,6 @@ const MAX_CANDIDATES = 150
 const MIN_REL_DEFAULT = 0.34
 
 const W = { ident: 1.5, ip: 1.5, ascii: 1.2, cjk: 1.0, negation: 1.2 }
-const LEVEL = { core: 10, important: 3, normal: 1 }
-const SOURCE = { owner: 1.0, self: 0.8, group: 0.6, web: 0.5, tool: 0.5, import: 0.7 }
-const TYPE = { procedural: 1.2, semantic: 1.0, episodic: 0.9, mixed: 1.0 }
-
-const LOG2_13 = Math.log2(13)
 
 /** @param {number} started @returns {object} */
 function emptyResult(started) {
@@ -159,11 +156,6 @@ function scoreTerms(plan) {
   return [...map.values()]
 }
 
-/** @param {string} level @returns {number} */
-function levelRank(level) {
-  return LEVEL[level] ?? LEVEL.normal
-}
-
 
 /**
  * 本地检索。
@@ -188,6 +180,8 @@ export function search(db, opts = {}) {
   const minRel = Number.isFinite(minRelRaw) ? Math.max(0, Math.min(1, minRelRaw)) : MIN_REL_DEFAULT
 
   const terms = scoreTerms(plan)
+  // 语义一路的查询向量由调用方（query-api，异步）预取后传入；同步 search 不自己做 HTTP。
+  const queryVector = opts.queryVector && opts.queryVector.length ? opts.queryVector : null
   if (terms.length === 0) return emptyResult(started)
 
   const filter = identityFilter(opts.identity)
@@ -225,27 +219,16 @@ export function search(db, opts = {}) {
       continue
     }
 
-    const level = levelRank(row.level)
-    const source = SOURCE[row.source] ?? 0.5
-    const type = TYPE[row.memory_type] ?? 1
-    const ageDays = Math.max(0, (nowSec - Number(row.created_at || 0)) / 86400)
-    const decay = Math.pow(0.5, ageDays / 90)
-    // context_note 只做检索加权（+5%），永不进注入正文（架构书 §7.2）。
-    const noteBoost = String(row.context_note || '') ? 1.05 : 1
-    const effWeight = level * source * type * decay * noteBoost
-    const gain = 0.5 + (0.5 * Math.log2(1 + Math.min(effWeight, 12))) / LOG2_13
-    const mult = plan.intent && plan.intent === row.memory_type ? 1.5 : 1
-    const score = rel * mult * gain
-
+    const ranked = scoreRow({ row, plan, nowSec, rel, path: String(row._path || 'L1'), extra: { matched } })
     hits.push({
       id: row.id,
       text: row.text,
       level: row.level,
       type: row.memory_type,
       source: row.source,
-      score,
+      score: ranked.score,
       rel,
-      components: { rel, mult, gain, effWeight, vec: 0, path: String(row._path || 'L1'), matched },
+      components: ranked.components,
       // 排序辅助，不返回
       _lastHitAt: Number(row.last_hit_at ?? 0),
     })
@@ -275,29 +258,30 @@ export function search(db, opts = {}) {
       const viaConf = clamp01(row.via_conf)
       const rel = Math.min(1, seedRel * HOP_FACTOR * viaConf)
       if (rel < minRel) { below += 1; continue }
-      const level = levelRank(row.level)
-      const source = SOURCE[row.source] ?? 0.5
-      const type = TYPE[row.memory_type] ?? 1
-      const ageDays = Math.max(0, (nowSec - Number(row.created_at || 0)) / 86400)
-      const decay = Math.pow(0.5, ageDays / 90)
-      const effWeight = level * source * type * decay
-      const gain = 0.5 + (0.5 * Math.log2(1 + Math.min(effWeight, 12))) / LOG2_13
-      const mult = plan.intent && plan.intent === row.memory_type ? 1.5 : 1
+      const ranked = scoreRow({
+        row, plan, nowSec, rel, path: 'diffusion', noteBoost: false,
+        extra: { hops: 1, via: viaSeed, conf: viaConf },
+      })
       hits.push({
         id: row.id,
         text: row.text,
         level: row.level,
         type: row.memory_type,
         source: row.source,
-        score: rel * mult * gain,
+        score: ranked.score,
         rel,
-        components: {
-          rel, mult, gain, effWeight, vec: 0,
-          path: 'diffusion', hops: 1, via: viaSeed, conf: viaConf,
-        },
+        components: ranked.components,
         _lastHitAt: Number(row.last_hit_at ?? 0),
       })
     }
+  }
+
+  // 语义一路（补完 S2）：融合逻辑在 embed/fuse.js；这里只做接线，不做第二套打分。
+  if (queryVector) {
+    fuseSemantic({
+      hits, db, identity: opts.identity, plan, nowSec, queryVector,
+      minCos: opts.embedMinCos, boost: opts.embedBoost, topN: opts.embedTopN,
+    })
   }
 
   hits.sort(

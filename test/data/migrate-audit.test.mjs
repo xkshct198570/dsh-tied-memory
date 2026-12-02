@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 
-import { ensureSchema } from '../../src/core/schema.js'
+import { SCHEMA_VERSION, ensureSchema } from '../../src/core/schema.js'
 import { bigrams, contentHash } from '../../src/core/tokenize.js'
 import { EDGE_ETYPE, EDGE_SOURCE, MAX_BACKUPS, parseArgs, runAudit } from '../../scripts/migrate-audit.mjs'
 
@@ -184,7 +184,7 @@ test('dry-run：计数/映射/FTS/双读齐全，且不写边、不备份', asyn
     const { report, markdown } = await runAudit(auditOpts(dirs))
     assert.equal(report.mode, 'dry-run')
     assert.equal(report.python.schemaVersion, '4')
-    assert.equal(report.plugin.schemaVersion, '7')
+    assert.equal(report.plugin.schemaVersion, String(SCHEMA_VERSION))
     assert.equal(report.python.nodes.total, 6)
     assert.equal(report.python.nodes.active, 5)
     assert.equal(report.python.nodes.archived, 1)

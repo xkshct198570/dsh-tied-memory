@@ -417,7 +417,7 @@ export function apply(ctx, config) {
   }
   const handler = createRoutes({
     config, backend: backendProxy, getIdentityCfg, getIdentityHint, getHostUserId, identityState,
-    migration, ctx, reflect, wrap, log,
+    migration, ctx, reflect, wrap, keeper, log,
   })
 
   ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: PREFIX, handler }), 'whale-memory: routes')

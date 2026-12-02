@@ -10,6 +10,7 @@ import { relationStats } from '../relations.js'
 import { computeMetrics } from '../metrics.js'
 import { memoryPressure } from '../../shared/memory-guard.js'
 import { bool } from '../../shared/config-values.js'
+import { prefetchQueryVector, vectorHealth } from '../embed.js'
 import { NODE_EXPORT_FIELDS, identityFilter, whereOf } from './base.js'
 import { LAYERS } from '../../shared/layers.js'
 
@@ -71,6 +72,8 @@ export const queryApi = {
     const metrics = computeMetrics(db, {
       now: Date.now() / 1000, dbFile: this.dbPath, embedEnabled: bool(liveConfig?.embed?.enabled, false),
     })
+    // 语义回填健康位：只在 embed 显式开启时统计；关闭时不扫全表（与 metrics 同口径）。
+    const vector = vectorHealth(db, bool(liveConfig?.embed?.enabled, false))
     return {
       totals: {
         nodes_total: nodesTotal,
@@ -83,8 +86,8 @@ export const queryApi = {
         fts_aligned: ftsRows !== null && ftsBiRows !== null && ftsRows === nodesTotal && ftsBiRows === nodesTotal,
         fts_rows: ftsRows,
         fts_bi_rows: ftsBiRows,
-        // [SHELVED 封存] 不再统计 vector_pending：语义召回无消费者，每次 /stats 全表扫是纯浪费。
-        // 恢复时连同面板「待处理」健康位一起加回（延后文档 §1.1）。
+        // 语义回填计数（embed 关时为 null，面板据此不渲染「待处理」健康位）。
+        vector,
         jobs: {
           running: jobRow('running'), queued: jobRow('queued'), failed: jobRow('failed'),
           last_error: lastFailed, recent_failures: recentFailures,
@@ -161,6 +164,16 @@ export const queryApi = {
       query: String(q?.query || ''), limit: q?.limit ?? 5,
       identity: q?.identity, minRel: q?.minRel,
       diffusion: q?.diffusion, minConf: q?.minConf,
+    }
+    // 语义一路：查询向量必须在进 worker/同步 search 之前拿到（search 本身同步，不自己做 HTTP）。
+    // fail-open：超时/失败只记日志，本轮退回纯 FTS；不得阻塞对话。
+    const vector = await prefetchQueryVector(
+      typeof this._config === 'function' ? this._config() : null, opts.query,
+      { signal, log: (m) => this.log(m) },
+    )
+    if (vector) {
+      opts.queryVector = vector.vector
+      opts.embedMinCos = vector.minCos
     }
     const worker = this._worker()
     if (worker) {

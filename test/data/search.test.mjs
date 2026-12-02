@@ -293,13 +293,16 @@ test('worker 路径透传 diffusion/minConf（advanced.worker=true 时开关真�
   }
 })
 
-test('worker 源码成对透传 diffusion/minConf（静态防回归）', () => {
+test('worker 源码成对透传 diffusion/minConf/语义字段（静态防回归）', () => {
   const clientSrc = readFileSync(new URL('../../src/core/workers/client.js', import.meta.url), 'utf8')
   const workerSrc = readFileSync(new URL('../../src/core/workers/db-worker.js', import.meta.url), 'utf8')
-  assert.match(clientSrc, /diffusion,\s*minConf\s*\}\s*=\s*\{\}/)
-  assert.match(clientSrc, /_send\('search',\s*\{[^}]*diffusion[^}]*minConf/s)
+  // 语义一路：queryVector/minCos/boost/topN 漏传 = embed 开启后 worker 路径静默退化。
+  assert.match(clientSrc, /diffusion,\s*minConf,[\s\S]*?queryVector,[\s\S]*?embedMinCos,[\s\S]*?embedBoost,[\s\S]*?embedTopN\s*\}\s*=\s*\{\}/)
+  assert.match(clientSrc, /_send\('search',\s*\{[^}]*queryVector[^}]*embedMinCos/s)
   assert.match(workerSrc, /diffusion:\s*msg\?\.diffusion/)
   assert.match(workerSrc, /minConf:\s*msg\?\.minConf/)
+  assert.match(workerSrc, /queryVector:\s*msg\?\.queryVector/)
+  assert.match(workerSrc, /embedMinCos:\s*msg\?\.embedMinCos/)
 })
 
 // ---------------------------------------------------------------------------

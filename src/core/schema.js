@@ -28,7 +28,7 @@
  */
 import { qualityOrderSql } from './node-rank.js'
 
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 
 /**
  * 对既有表的加法列：[表, 列, 类型]。迁移与 DDL 必须保持一致。
@@ -195,6 +195,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   updated_at  REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_state ON jobs(state, next_at);
+
+-- v8：vector_meta（向量模型/维度/失败次数）由 core/embed/store.ensureVectorMeta 建表。
+-- 为什么不放这里：表只被 embed 通路读写，DDL 归 store 一处，避免两处定义漂移。
 
 -- 双轨同步：本地写先落 outbox，后台按 text_hash 推送；拉取用 cursor 增量
 CREATE TABLE IF NOT EXISTS sync_outbox (

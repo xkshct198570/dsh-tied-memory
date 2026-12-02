@@ -48,7 +48,7 @@ export function createRoutes({
   getHostUserId = () => '',
   identityState = null,
   migration = null,
-  ctx, reflect, wrap = null, log = () => {},
+  ctx, reflect, wrap = null, keeper = null, log = () => {},
 }) {
   // 宿主能力只经 adapter（R9-09）：LLM/默认模型选择缺失时降级 null + 一次 domain=host 日志。
   const host = createHostAdapter(ctx, { log })
@@ -194,7 +194,7 @@ export function createRoutes({
       identity, canOverrideIdentity, requestIdentity, identityState,
     })
     const groupCtx = {
-      req, res, path, method: req.method, config, backend, identity, traceId, log, ctx, wrap, reflect,
+      req, res, path, method: req.method, config, backend, identity, traceId, log, ctx, wrap, reflect, keeper,
       identityView, requestIdentity, identityParams, withRequestWorkspace,
       identityOverride: canOverrideIdentity, validatedIdentityOverride,
       runtimeIdentity: runtimeIdentityOf(identityState),

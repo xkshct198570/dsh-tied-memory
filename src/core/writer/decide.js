@@ -5,6 +5,7 @@ import { now } from '../db.js'
 import { bagKey, contentHash, normalize, similarity } from '../tokenize.js'
 import { insideSpans, privacyCheck, sentenceHasPortHint, spansOf } from './privacy.js'
 import { candidateSelect } from '../../shared/candidate-fields.js'
+import { pickSemanticCandidate } from '../embed.js'
 import { buildPlan } from '../queryplan.js'
 import { ftsCandidateRows, ftsStats } from '../search.js'
 
@@ -270,6 +271,8 @@ export function resolveOptions(opts) {
     ignorePatterns: Array.isArray(o.ignorePatterns)
       ? o.ignorePatterns.map((item) => String(item ?? '').trim()).filter(Boolean)
       : [],
+    // 语义同义判重（S3，默认 off）：只有显式 embed 才查候选向量。
+    semanticJudge: value(o.semanticJudge) === 'embed' ? 'embed' : 'off',
   }
 }
 
@@ -531,6 +534,8 @@ function decideByRules(db, event, opts = {}) {
   let conflictRow = null
   let conflictScore = 0
   let conflictKind = null
+  // 语义同义（补完 S3，默认关）：字面零交集的重复只能靠向量；命中只转审核候选。
+  let semanticParaRow = null
   for (const row of candidates) {
     const oldText = String(row.text ?? '')
     if (!oldText) continue
@@ -555,8 +560,18 @@ function decideByRules(db, event, opts = {}) {
       } else if (sim > nearScore) { nearRow = row; nearScore = sim }
       continue
     }
-    // 6.5 疑似改写且无增益：只转审核（语义同义判重不在本轮承诺）。
+    // 6.5 疑似改写且无增益：只转审核。
     if (sim >= PARA_SIM && !gains && sim > paraScore) { paraRow = row; paraScore = sim }
+  }
+
+  // 6.6 语义同义（显式开关 + 写入事件带向量）：只产审核候选，不自动合并、不改正文。
+  if (options.semanticJudge === 'embed' && event?.__semanticVector) {
+    const sem = pickSemanticCandidate({ db, candidates, vector: event.__semanticVector })
+    if (sem && (!paraRow || sem.cos > paraScore)) {
+      paraRow = sem.row
+      paraScore = sem.cos
+      semanticParaRow = sem.row
+    }
   }
 
   // 顺序 1：同字符袋 → REVIEW（语序/极性歧义；绝不 NOOP、绝不 MERGE）。
@@ -626,7 +641,7 @@ function decideByRules(db, event, opts = {}) {
   if (paraRow) {
     return settle({
       action: 'REVIEW',
-      reason: 'possible_paraphrase',
+      reason: semanticParaRow && paraRow === semanticParaRow ? 'paraphrase_suspect:semantic' : 'possible_paraphrase',
       targetId: String(paraRow.id),
       beforeText: String(paraRow.text ?? ''),
       afterText: text,

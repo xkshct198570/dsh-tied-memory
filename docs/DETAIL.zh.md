@@ -31,4 +31,4 @@
 
 ## 隐私与限制
 
-默认数据只在本机；仅当手动把后端配成 http/hybrid 时，才向所填 url 发 stats/recent/search/recall/write/version 请求；不写遥测、不外传。收尾原始材料只进 0600 临时 spool（默认 24h 自删、不进灾备），报告/日志/状态不含原文。召回失败 fail-open；全局规则依赖 AGENTS 摘要；`rules.llm=false` 时合并/冲突候选需面板改写。判重只认词法证据：零字面交集的真同义句仍按新增处理（需模型/embedding，属延后项）。
+默认数据只在本机；仅当手动把后端配成 http/hybrid 时，才向所填 url 发 stats/recent/search/recall/write/version 请求；不写遥测、不外传。收尾原始材料只进 0600 临时 spool（默认 24h 自删、不进灾备），报告/日志/状态不含原文。召回失败 fail-open；全局规则依赖 AGENTS 摘要；`rules.llm=false` 时合并/冲突候选需面板改写。判重默认只认词法证据；显式开启 `write.semanticJudge=embed` 后，本地 embedding 会为「字面零交集但语义相近」的写入产审核候选（不自动合并、不改正文）。

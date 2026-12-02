@@ -10,6 +10,7 @@ import { withTx } from './audit.js'
 import { processEvent } from './process.js'
 import { acceptCandidate } from './review.js'
 import { RETRY_MAX_ATTEMPTS, redactJobPayload } from '../job-payload.js'
+import { prefetchQueryVector } from '../embed.js'
 
 /** 每批任务数（写连接上保持短事务，避免长阻塞）。 */
 const BATCH = 20
@@ -23,6 +24,16 @@ const WRITE_RETRY_TICK_MS = 30_000
 const JUDGE_CANDIDATE_LIMIT = 12
 /** 判定器模型硬超时：单条超 2s 即回落规则，不拖住整批写入。 */
 const JUDGE_TIMEOUT_MS = 2000
+
+/**
+ * 语义同义判重是否开启（补完 S3，默认关）：必须同时 embed.enabled 与 write.semanticJudge='embed'。
+ * @param {object|null|undefined} config
+ * @returns {boolean}
+ */
+function semanticJudgeOn(config) {
+  const w = value(config?.write) || {}
+  return Boolean(value(config?.embed)?.enabled) && value(w.semanticJudge) === 'embed'
+}
 
 /**
  * 判定器模型调用：照 reflect.js 的 stream 收集口径（text-delta/block-end），
@@ -246,7 +257,12 @@ export function createWriteQueue({ store, config, log = () => {}, getLlm = null,
               verdict = { ok: false, error: `judge_fallback:${String(err?.message || err)}` }
             }
           }
-          const targetEvent = verdict ? { ...event, __judgeVerdict: verdict } : event
+          let targetEvent = verdict ? { ...event, __judgeVerdict: verdict } : event
+          // 语义同义判重（S3）：消费时预取写入向量（本地 embedding，零 API 费；失败 fail-open 退回免费半）。
+          if (semanticJudgeOn(live)) {
+            const qv = await prefetchQueryVector(live, String(targetEvent.text || ''), { log })
+            if (qv) targetEvent = { ...targetEvent, __semanticVector: qv.vector }
+          }
           result = onDb((db) => processEvent(db, targetEvent, live))
           if (result?.judge?.used) {
             log(`[whale-memory] judge used=true action=${result.judge.action} target=${result.judge.targetId ?? '-'}`)

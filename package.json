@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-memory",
-  "version": "0.8.3",
+  "version": "0.9.0",
   "description": "本地长期记忆中枢：记忆节点、召回注入、写入审计；默认本地 SQLite，可选外部记忆服务。",
   "type": "module",
   "license": "MIT",
@@ -75,7 +75,8 @@
     "check:drift:peer": "node scripts/check-shared-drift.mjs --check --peer ../dsh-persona-hub",
     "pretest": "node scripts/i18n-check.mjs --check && node scripts/manual-build.mjs --check && node scripts/build-client.mjs --check && node scripts/lint-size.mjs && node scripts/check-deps.mjs && node scripts/check-shared-drift.mjs --check && node scripts/compare-baseline.mjs --no-tests",
     "posttest": "node scripts/check-test-counts.mjs",
-    "prepack": "node scripts/i18n-check.mjs --check 1>&2 && node scripts/manual-build.mjs --check 1>&2 && node scripts/build-client.mjs --check 1>&2"
+    "prepack": "node scripts/i18n-check.mjs --check 1>&2 && node scripts/manual-build.mjs --check 1>&2 && node scripts/build-client.mjs --check 1>&2",
+    "eval:semantic": "node scripts/eval-semantic.mjs"
   },
   "dsh": {
     "manifestVersion": 1,

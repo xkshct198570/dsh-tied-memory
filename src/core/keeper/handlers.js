@@ -14,11 +14,12 @@ import { METRIC_DEFS, computeMetrics, writeMetricsRows } from '../metrics.js'
 import { compareQuality } from '../node-rank.js'
 import { parseTags, rebuildTagEdges, upsertEdge } from '../relations.js'
 import { sweepJobPayloads } from '../job-payload.js'
+import { maybeEnqueueBackfill, runVectorBackfill } from '../embed.js'
 import { toSeconds } from './util.js'
 import { dayStamp } from '../../shared/day-stamp.js'
 
 // [SHELVED 封存] 语义召回（embedding）handler：保留 kind 只为旧库里有历史 pending 行时
-// 不报 no_handler；实现已撤，**不查库、不写状态、零算力**。恢复步骤见延后文档 §1.1。
+// 不报 no_handler；实现已撤，**不查库、不写状态、零算力**。恢复/补完真源见 docs/鲸忆补完-架构书-v1-2026-12-02.md S2（延后文档只作技术细节）。
 
 /** text_hash 重复收敛每批最多归档条数（审计行同批上限，写连接保持短事务）。 */
 const DEDUPE_BATCH = 200
@@ -325,12 +326,15 @@ export function installDefaultHandlers(keeper, deps) {
     const ttlDays = num(config?.privacy?.jobPayloadTtlDays, 0)
     const out = store.withDb((db) => sweepJobPayloads(db, { ttlDays, nowSec: nowSec() }))
     log(`[whale-memory] maintenance payload redacted=${out.redacted} purged=${out.purged} ttlDays=${ttlDays}`)
+    maybeEnqueueBackfill(keeper, { store, config, log })
     return out
   })
 
-  // [SHELVED 封存] 语义召回（embedding）handler：代码层封存——不查库、不写状态、不依赖配置。
-  // 保留 kind 只为旧库若仍有 vector job 时不报 no_handler。恢复步骤见延后文档 §1.1。
-  keeper.register('vector', async () => ({ skipped: 'shelved' }))
+  // 语义回填（补完 S2）：取 pending 批 → embed → 写 BLOB/状态机；embed.enabled=false 时零算力。
+  // 失败不抛（job 仍 done），failed 计数与日志可见；到 attempts 上限后 pendingRows 自动跳过。
+  keeper.register('vector', async () => runVectorBackfill({
+    store, config, log, maxBatches: num(config?.embed?.backfillBatches, 64),
+  }))
 
   keeper.register('report', async () => {
     const dbFile = typeof store.dbFile === 'string' ? store.dbFile : ''

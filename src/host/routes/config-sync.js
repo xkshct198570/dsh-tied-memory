@@ -8,6 +8,7 @@ import { bool, value } from '../../shared/config-values.js'
 import { resolveRefsDeep } from '../../shared/resolve-refs.js'
 import { statusOf } from '../../shared/error-table.mjs'
 import { HttpSyncTransport, pullFromGateway, pushToGateway } from '../../core/sync.js'
+import { maybeEnqueueBackfill, vectorCounts } from '../../core/embed.js'
 import { PREFIX } from './prefix.js'
 import {
   deepMergeLeaf, echoConfig, pickConfigKeys, readBackConfig, syncRuntimeConfig,
@@ -15,7 +16,7 @@ import {
 
 export async function handleConfigSync({
   req, res, path, method, config, backend, identity, identityView, identityOverride, runtimeIdentity,
-  ctx, log, traceId, reflect, sendJson, sendMethodNotAllowed,
+  ctx, log, traceId, reflect, keeper = null, sendJson, sendMethodNotAllowed,
 }) {
     if (path === `${PREFIX}/sync`) {
       if (req.method !== 'POST') return sendMethodNotAllowed(res, 'POST')
@@ -34,6 +35,19 @@ export async function handleConfigSync({
       if (direction === 'pull' || direction === 'both') out.pull = await pullFromGateway({ backend, transport, identity, dryRun, traceId })
       if (direction === 'push' || direction === 'both') out.push = await pushToGateway({ backend, transport, identity, dryRun, traceId })
       return sendJson(res, 200, { ok: true, dryRun, trace_id: traceId, ...out })
+    }
+
+
+    if (path === `${PREFIX}/embed/backfill`) {
+      if (req.method !== 'POST') return sendMethodNotAllowed(res, 'POST')
+      if (!bool(config?.embed?.enabled, false)) return sendJson(res, 501, { ok: false, error: 'embed_disabled' })
+      if (!keeper || typeof keeper.enqueue !== 'function') return sendJson(res, 501, { ok: false, error: 'keeper_unavailable' })
+      // 只入队不等待：回填可能跑几十批（每批一次 embedding），面板请求不能挂几分钟。
+      const queued = maybeEnqueueBackfill(keeper, { store: backend, config, log })
+      const pending = (() => {
+        try { return vectorCounts(backend.withDb((db) => db)) } catch { return null }
+      })()
+      return sendJson(res, 200, { ok: true, queued, pending })
     }
 
 

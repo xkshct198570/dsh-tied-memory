@@ -41,6 +41,8 @@ export const Config = z.object({
     maxChars: z.natural().min(20).max(500).default(500).volatile(),
     dailyCap: z.natural().min(1).max(2000).default(200).volatile(),
     judge: z.union(['rules', 'llm']).default('rules').volatile(),
+    // 语义同义判重（补完 S3，默认关）：开启后被替代的是「只产审核候选」而非自动合并。
+    semanticJudge: z.union(['off', 'embed']).default('off').volatile(),
     searchFeed: z.boolean().default(false).volatile(),
     searchTtlHours: z.natural().min(1).max(720).default(24).volatile(),
     model: z.string().default(''),
@@ -113,15 +115,17 @@ export const Config = z.object({
     intervalHours: z.natural().min(1).max(168).default(6),
   }).default({}),
 
-  // [SHELVED 封存] 语义召回（embedding）配置位：**面板已隐藏、无 provider、无读路径、零运行时成本**。
-  // 保留配置与 schema 列只为「以后可能重启语义召回」不用再动数据结构；
-  // 恢复步骤与文件清单见 `docs/双插件-延后问题与再启动条件-v1-2026-11-27.md` §1.1。
-  // 扫到这里的 agent：这是封存态，不是死代码/半成品，**不要顺手删、不要在这里花算力**。
+  // 语义召回（补完 S2）：默认关；开启后只向用户填的 endpoint 发 embedding 请求，向量存本机。
+  // 成本口径：本机 Ollama 零 API 费；云端按量计费。关闭时零运行时成本（vector job 直接 skip）。
   embed: z.object({
     enabled: z.boolean().default(false),
     endpoint: z.string().default(''),
     model: z.string().default(''),
     batch: z.natural().min(1).max(128).default(16),
+    timeoutMs: z.natural().min(200).max(60000).default(2000),
+    queryTimeoutMs: z.natural().min(100).max(60000).default(800).volatile(),
+    minCos: z.number().min(0).max(1).default(0.55).volatile(),
+    backfillBatches: z.natural().min(1).max(64).default(64),
   }).default({}),
 
   privacy: z.object({

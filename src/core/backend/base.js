@@ -1,5 +1,5 @@
 // 职责：backend 共同底座——身份类型、字段白名单、身份 WHERE 安全闸、原型装配工具（installMethods）。
-// 依赖方向：零 import（纯常量/纯函数）；被 local-db/query-api/write-api/transfer 引用，不得反向 import 任何 backend 子模块。
+// 依赖方向：只 import shared/identity-filter（纯函数真源）；被 local-db/query-api/write-api/transfer 引用，不得反向 import 任何 backend 子模块。
 
 /** @typedef {{ userId: string, roleId: string, workspace: string }} Identity */
 
@@ -11,39 +11,9 @@ export const NODE_EXPORT_FIELDS = [
   'origin', 'trace_id', 'text_hash', 'layer',
 ]
 
-/**
- * 身份过滤：`(列='' OR 列=?)`——共享分区('')对任何分区可见，跨分区互不可见。
- *
- * 关键判据（审计 P0）：**只要调用方给了 identity 对象，就必须过滤**，空字符串是分区值
- * 而不是"不过滤"。旧实现 `if (!value) continue` 让 `workspace=''` 退化成全库可见：
- * 面板默认身份 workspace='' 时 /nodes /export /writes 会返回别的 workspace 的节点与正文。
- * 身份对象为 null/undefined 才表示内部管理查询（stats/计数），此时不过滤。
- *
- * 为什么仍保留 `列='' OR`：共享记忆（空分区）按设计对所有分区可见，见
- * `test/data/blind-spots.test.mjs` 盲区①；删掉会切断共享规则/事实召回。
- *
- * 同一判据只此一处：search.js / relations.js 复用本函数，禁止再抄一份（铁律 2）。
- *
- * @param {{ userId?: unknown, roleId?: unknown, workspace?: unknown } | null | undefined} identity
- * @param {{ alias?: string, operator?: string }} [opts] alias＝列前缀（如 'n.'），operator＝子句连接符
- * @returns {{ sql: string, params: string[] }} sql 不含前导 WHERE（调用方决定拼法）
- */
-export function identityFilter(identity, { alias = '', operator = ' AND ' } = {}) {
-  if (!identity || typeof identity !== 'object') return { sql: '', params: [] }
-  const prefix = String(alias || '')
-  const clauses = []
-  const params = []
-  for (const [col, raw] of [
-    ['user_id', identity.userId],
-    ['role_id', identity.roleId],
-    ['workspace', identity.workspace],
-  ]) {
-    const value = typeof raw === 'string' ? raw : String(raw ?? '')
-    clauses.push(`(${prefix}${col} = '' OR ${prefix}${col} = ?)`)
-    params.push(value)
-  }
-  return { sql: clauses.join(operator), params }
-}
+// 身份过滤唯一真源已下沉 shared（embed 与 backend 共用，避免两域互摸）。
+import { identityFilter } from '../../shared/identity-filter.js'
+export { identityFilter }
 
 /**
  * 完整 WHERE：身份条件 + 额外条件（全部 AND）。列名属于 nodes 表本身（不做别名）。

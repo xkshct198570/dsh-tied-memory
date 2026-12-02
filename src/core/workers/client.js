@@ -61,8 +61,10 @@ export class DbWorkerClient {
    *   diffusion?:boolean, minConf?:number }} q
    * @returns {Promise<unknown>} search.js 的返回值
    */
-  async search({ dbPath, query = '', limit = 50, identity, minRel, diffusion, minConf } = {}) {
-    const msg = await this._send('search', { dbPath, query, limit, identity, minRel, diffusion, minConf })
+  async search({ dbPath, query = '', limit = 50, identity, minRel, diffusion, minConf,
+    queryVector, embedMinCos, embedBoost, embedTopN } = {}) {
+    const msg = await this._send('search', { dbPath, query, limit, identity, minRel, diffusion, minConf,
+      queryVector, embedMinCos, embedBoost, embedTopN })
     return msg?.result
   }
 

@@ -54,11 +54,10 @@ function makeV2Db(dir) {
   db.close()
 }
 
-test('新库：DDL 直接带 pinned/layer 列与 idx_nodes_pinned，版本=7', (t) => {
+test('新库：DDL 直接带 pinned/layer 列与 idx_nodes_pinned，版本=SCHEMA_VERSION', (t) => {
   const dir = tmpDir()
   const db = openDb(dir)
   t.after(() => closeDb(db))
-  assert.equal(SCHEMA_VERSION, 7)
   const cols = db.prepare('PRAGMA table_info(nodes)').all().map((c) => c.name)
   assert.ok(cols.includes('pinned'), 'nodes 必须有 pinned')
   const pinnedCol = db.prepare('PRAGMA table_info(nodes)').all().find((c) => c.name === 'pinned')
@@ -66,7 +65,7 @@ test('新库：DDL 直接带 pinned/layer 列与 idx_nodes_pinned，版本=7', (
   assert.equal(String(pinnedCol.dflt_value), '0')
   const idx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_nodes_pinned'").get()
   assert.ok(idx, 'pinned 索引必须存在')
-  assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), '7')
+  assert.equal(String(db.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), String(SCHEMA_VERSION))
 })
 
 test('v2→v7：补 pinned/layer 列（旧行全 0/NULL）、FTS 不变、重复打开幂等且只快照一次', (t) => {
@@ -100,8 +99,8 @@ test('v2→v7：补 pinned/layer 列（旧行全 0/NULL）、FTS 不变、重复
   assert.equal(Number(db2.prepare('SELECT count(*) AS n FROM nodes_fts_docsize').get().n), nodes)
 
   // ensureSchema 反复执行不报错（迁移的幂等性由列存在性判断，不看版本号）。
-  assert.deepEqual(ensureSchema(db2), { version: 7, deduped: 0, uniqueIndex: true })
-  assert.deepEqual(ensureSchema(db2), { version: 7, deduped: 0, uniqueIndex: true })
+  assert.deepEqual(ensureSchema(db2), { version: SCHEMA_VERSION, deduped: 0, uniqueIndex: true })
+  assert.deepEqual(ensureSchema(db2), { version: SCHEMA_VERSION, deduped: 0, uniqueIndex: true })
 })
 
 test('迁移快照：VACUUM INTO 可打开、只保留最新 MAX_BACKUPS 份', (t) => {
@@ -123,7 +122,7 @@ test('迁移快照：VACUUM INTO 可打开、只保留最新 MAX_BACKUPS 份', (
   // 快照必须是可打开的完整 SQLite 库（不是空文件/坏页）
   const snap = new DatabaseSync(out.path, { readOnly: true })
   try {
-    assert.equal(String(snap.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), '7')
+    assert.equal(String(snap.prepare("SELECT value FROM meta WHERE key='schema_version'").get().value), String(SCHEMA_VERSION))
   } finally {
     snap.close()
   }

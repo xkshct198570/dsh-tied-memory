@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { ensureSchema, migrateWrapRunsV6 } from '../../src/core/schema.js'
+import { SCHEMA_VERSION, ensureSchema, migrateWrapRunsV6 } from '../../src/core/schema.js'
 
 const V5_WRAP_RUNS = `CREATE TABLE wrap_runs (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,9 +66,9 @@ test('v6：ensureSchema 幂等建 prefs 表；skip_auto 默认 0', (t) => {
   const db = new DatabaseSync(join(dir, 'memory.db'))
   t.after(() => db.close())
   const first = ensureSchema(db)
-  assert.equal(first.version, 7)
+  assert.equal(first.version, SCHEMA_VERSION)
   db.prepare("INSERT INTO wrap_session_prefs (session_id,updated_at) VALUES ('s1',1)").run()
   const row = db.prepare("SELECT skip_auto FROM wrap_session_prefs WHERE session_id='s1'").get()
   assert.equal(Number(row.skip_auto), 0)
-  assert.equal(ensureSchema(db).version, 7)
+  assert.equal(ensureSchema(db).version, SCHEMA_VERSION)
 })
