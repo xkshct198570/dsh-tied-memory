@@ -203,6 +203,10 @@ export const ERROR_TABLE = Object.freeze({
   superseded_by_required: statusOnly(400),
   sync_bridge_unset: mapped(400, 'sync_bridge_unset'),
   sync_disabled: mapped(400, 'sync_disabled'),
+  // 语义召回（S2/S3）：能力未上线/keeper 不可用/向量写失败——内部码，客户端原码透出。
+  embed_disabled: statusOnly(501),
+  keeper_unavailable: statusOnly(501),
+  vector_write_failed: statusOnly(500),
   target_not_found: statusOnly(404),
   target_required: statusOnly(400),
   text_too_long: mapped(400, 'text_too_long'),

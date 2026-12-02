@@ -77,6 +77,7 @@ export function cosine(a, b) {
  * @returns {Array<{ id:string, text:string }>}
  */
 export function pendingRows(db, { limit = 16 } = {}) {
+  ensureVectorMeta(db)
   const n = Math.max(1, Math.min(500, Math.trunc(Number(limit) || 16)))
   return db.prepare(`SELECT n.id, n.text
     FROM nodes n
