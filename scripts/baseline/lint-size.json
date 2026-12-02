@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T22:57:37.171Z",
+  "generatedAt": "2026-12-02T23:04:42.972Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -257,7 +257,7 @@
     "test/unit/reconcile.test.mjs": 73,
     "test/unit/reflect.test.mjs": 332,
     "test/unit/relations.test.mjs": 157,
-    "test/unit/rule-defaults-content.test.mjs": 152,
+    "test/unit/rule-defaults-content.test.mjs": 148,
     "test/unit/rule-defaults.test.mjs": 475,
     "test/unit/rule-import-legacy.test.mjs": 106,
     "test/unit/rule-lock-v2.test.mjs": 86,

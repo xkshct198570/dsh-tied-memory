@@ -1,6 +1,6 @@
 {
   "name": "dsh-whale-memory",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "DSH Tied Memory（鲸忆记忆中枢）：本地长期记忆与规则真源——SQLite 召回注入、写入审计、六页签面板；规则以本地 git Markdown 为真源。",
   "type": "module",
   "license": "MIT",
