@@ -1,6 +1,8 @@
-# Whale Memory
+# DSH Tied Memory · Whale Memory
 
 [**中文**](README.zh.md) | English
+
+> Display name **DSH Tied Memory**. Unrelated to the other repo `Nukum1zuMeigu/dsh-whale-memory` (persona injection + Markdown memory); this is the whale-memory **rule-source** edition — memories and iron rules live in a local git Markdown repo, auditable and rollback-able. Install by package name `dsh-whale-memory` (kept for compatibility; only the display name differs).
 
 Local-first long-term memory for DeepSeek Harness sessions: recall relevant memories before each turn, review and edit them in a six-tab panel, and keep rules in a local git Markdown repository where the database is only a search mirror.
 

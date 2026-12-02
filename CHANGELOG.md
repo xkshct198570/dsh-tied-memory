@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4 — 2026-12-03（展示名改为 DSH Tied Memory）
+
+- **展示名区分**：对外展示名改为 **DSH Tied Memory**（中文「鲸忆记忆中枢」保留）；与同名仓库 `Nukum1zuMeigu/dsh-whale-memory`（人格注入 + Markdown 记忆）在 README/市场索引/描述中明确区分。
+- **包名不变**：`dsh-whale-memory` 保持（插件 id、安装路径、数据目录、release 资产名全部兼容），只改展示/搜索名，避免功能回归。
+- package description/keywords、README 双语标题、market-index title/description、locale meta.description 同步。
+
 ## 0.9.3 — 2026-12-03（手动回填立即唤醒 keeper + live 验收）
 
 - **手动回填不再等 10min tick**：`/embed/backfill` 入队后 `void keeper.tick()` 立即唤醒（不 await，HTTP 立刻返回）。

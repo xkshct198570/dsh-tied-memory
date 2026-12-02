@@ -1,6 +1,8 @@
-# dsh-whale-memory · 小鲸鱼记忆中枢
+# 鲸忆记忆中枢 · DSH Tied Memory
 
 [**English**](README.md) | 中文
+
+> 展示名 **DSH Tied Memory**。与另一个同名仓库 `Nukum1zuMeigu/dsh-whale-memory`（人格注入 + Markdown 记忆）无关；本仓库是「鲸忆」规则真源版：记忆与铁律都以本地 git Markdown 为真源、可审计可回滚。安装认准包名 `dsh-whale-memory`（保持兼容，仅展示名区分）。
 
 给 DeepSeek Harness 会话加一层**可查、可审、可迁移的本地长期记忆**：对话前自动召回相关记忆并注入上下文，平时在面板里查看、编辑、导入导出。
 

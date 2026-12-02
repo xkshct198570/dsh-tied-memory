@@ -13,12 +13,12 @@
     {
       "name": "dsh-whale-memory",
       "title": {
-        "en": "Whale Memory",
-        "zh": "小鲸鱼记忆中枢"
+        "en": "Whale Memory (DSH Tied Memory)",
+        "zh": "鲸忆记忆中枢（DSH Tied Memory）"
       },
       "description": {
-        "en": "Local long-term memory and rule source for DSH: SQLite recall injection, write audit, six-tab panel; rules in a local git Markdown repository with proposal/plan/apply and tombstone numbering. No external service by default.",
-        "zh": "DSH 本地长期记忆与规则真源：SQLite 召回注入、写入审计、六页签面板；规则以本地 git Markdown 仓为真源，提案/plan/apply 与墓碑编号。默认不依赖外部服务。"
+        "en": "DSH Tied Memory: Local long-term memory and rule source for DSH: SQLite recall injection, write audit, six-tab panel; rules in a local git Markdown repository with proposal/plan/apply and tombstone numbering. No external service by default.",
+        "zh": "DSH Tied Memory：DSH 本地长期记忆与规则真源：SQLite 召回注入、写入审计、六页签面板；规则以本地 git Markdown 仓为真源，提案/plan/apply 与墓碑编号。默认不依赖外部服务。"
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IldoYWxlIG1lbW9yeSI+CiAgPHJlY3QgeD0iMiIgeT0iMiIgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiByeD0iMTQiIGZpbGw9IiMwZjE3MmEiLz4KICA8ZyBzdHJva2U9IiMzOGJkZjgiIHN0cm9rZS13aWR0aD0iMi40IiBmaWxsPSJub25lIiBvcGFjaXR5PSIwLjg1Ij4KICAgIDxwYXRoIGQ9Ik0yMCAyMiBMNDQgMjIgTTIwIDIyIEwyMCA0NCBNNDQgMjIgTDQ0IDQ0IE0yMCA0NCBMNDQgNDQiLz4KICAgIDxwYXRoIGQ9Ik0yMCAyMiBMNDQgNDQiIG9wYWNpdHk9IjAuMzUiLz4KICA8L2c+CiAgPGcgZmlsbD0iI2UyZThmMCI+CiAgICA8Y2lyY2xlIGN4PSIyMCIgY3k9IjIyIiByPSI1Ii8+CiAgICA8Y2lyY2xlIGN4PSI0NCIgY3k9IjIyIiByPSI1Ii8+CiAgICA8Y2lyY2xlIGN4PSIyMCIgY3k9IjQ0IiByPSI1Ii8+CiAgICA8Y2lyY2xlIGN4PSI0NCIgY3k9IjQ0IiByPSI1Ii8+CiAgPC9nPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iMzMiIHI9IjMuMiIgZmlsbD0iIzM4YmRmOCIvPgo8L3N2Zz4K",
       "author": "xkshct198570",
