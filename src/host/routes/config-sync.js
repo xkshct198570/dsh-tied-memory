@@ -44,7 +44,10 @@ export async function handleConfigSync({
       if (!keeper || typeof keeper.enqueue !== 'function') return sendJson(res, 501, { ok: false, error: 'keeper_unavailable' })
       // 手动动作允许重试失败项（自动 maintenance 不重置，避免无限重试烧算力）。
       const retried = (() => {
-        try { return retryFailedVectors(backend.withDb((db) => db)).retried } catch { return 0 }
+        try { return retryFailedVectors(backend.withDb((db) => db)).retried } catch (err) {
+          log(`[whale-memory] vector retry skip: ${err?.message || err}`)
+          return 0
+        }
       })()
       // 只入队不等待：回填可能跑几十批（每批一次 embedding），面板请求不能挂几分钟。
       const queued = maybeEnqueueBackfill(keeper, { store: backend, config, log })
