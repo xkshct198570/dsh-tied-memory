@@ -63,17 +63,24 @@ test('余弦低于 embedMinCos 的节点不进', (t) => {
   assert.ok(!out.hits.some((h) => h.id === sem))
 })
 
-test('已命中节点语义加权：score 变大且 vec 有值', (t) => {
+test('RRF：两路都命中的节点排在仅语义命中之前，且 vec 有值', (t) => {
   const db = freshDb(t)
   const lit = node(db, '门禁失败不得发布')
-  writeVectors(db, { model: 'm', dim: 2, items: [{ id: lit, vector: new Float32Array([1, 0]) }] })
-  const plain = search(db, { query: '门禁失败', limit: 5, minRel: 0 }).hits.find((h) => h.id === lit)
-  const fused = search(db, {
+  const sem = node(db, '流水线红灯时不要上线')
+  writeVectors(db, { model: 'm', dim: 2, items: [
+    { id: lit, vector: new Float32Array([1, 0]) },
+    { id: sem, vector: new Float32Array([1, 0]) },
+  ] })
+  const out = search(db, {
     query: '门禁失败', limit: 5, minRel: 0,
     queryVector: new Float32Array([1, 0]), embedMinCos: 0.5,
-  }).hits.find((h) => h.id === lit)
-  assert.ok(fused.score > plain.score)
-  assert.ok(fused.components.vec > 0.9)
+  })
+  const litHit = out.hits.find((h) => h.id === lit)
+  const semHit = out.hits.find((h) => h.id === sem)
+  assert.ok(litHit.components.fused === true, '关键词命中应与语义项融合')
+  assert.ok(litHit.components.vec > 0.9)
+  assert.ok(litHit.components.rrf > semHit.components.rrf, '两路命中的 RRF 必须高于仅语义')
+  assert.equal(out.hits[0].id, lit, 'RRF 下两路命中应排第一')
 })
 
 test('维度不匹配的向量被跳过，不抛错', (t) => {

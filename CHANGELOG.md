@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1 — 2026-12-03（RRF 融合定稿 + 语义实测口径）
+
+- **融合改为标准 RRF（k=60）**：FTS/扩散按现有顺序取 rank、语义按余弦降序取 rank；`score = rrf × (k+1) × gain × mult`。
+  语义项权重 `SEM_WEIGHT=0.5`：纯语义不压过精确关键词，两路命中（1.5×）仍高于单路。`embed.enabled=false` 时完全不进本路径（0.8.3 行为不变）。
+- **语义评测支持真实口径**：`eval-semantic` 新增 `--embed/--model/--min-cos`（开启语义路）与 `--user/--role/--workspace`（按身份过滤）；
+  目标不在当前身份可见分区的用例记 `skipped`，不判召回失败。默认门槛 `literal ≥90% / paraphrase ≥60% / empty 0 误召`。
+- **实测（live 库副本，DSH 身份，跳过 3 条跨分区目标）**：bge-m3 → `literal 92.0% / paraphrase 68.0% / empty 100%`；
+  nomic-embed-text → `85.7% / 32.1%`。面板文案改为优先推荐 **bge-m3**（中文强）。
+- 测试 1290（1289 pass / 1 skip / 0 fail）；schema v8 不变。
+
 ## 0.9.0 — 2026-12-03（语义召回 S2 + 同义判重 S3）
 
 - **语义召回解封（S2）**：`embed` 组回到设置页（默认关）；provider 支持 Ollama `/api/embed`、旧 `/api/embeddings` 与 OpenAI 兼容 `/v1/embeddings`，2s 超时、fail-open、维度不一致可判定失败。新增 `vector_meta`（schema v8）记录模型/维度/失败次数；`vector` job 从 stub 换成真回填（批量、断点、换模型全量重算），新节点按 `embed.enabled` 标 `pending`，MERGE 改正文自动失效重算。检索用 `queryVector` 走语义一路：已有命中按余弦增量加权，纯语义新增走同一打分函数（`score.js`），`minCos` 与查询超时都可配；超时本轮退回纯关键词。概览加「待回填」健康位与「立即回填」按钮；`/stats.health.vector` 只在 embed 开启时统计。

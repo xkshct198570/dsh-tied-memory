@@ -312,7 +312,7 @@
   "settings.embedEndpoint": "埋め込みサービス URL",
   "settings.embedEndpointDesc": "Ollama は …/api/embed、OpenAI 互換は …/v1/embeddings。",
   "settings.embedModel": "埋め込みモデル",
-  "settings.embedModelDesc": "ローカル Ollama は nomic-embed-text（768 次元）か bge-m3（1024 次元）を推奨。",
+  "settings.embedModelDesc": "ローカル Ollama は bge-m3（1024 次元、中国語に強い）を推奨。nomic-embed-text（768 次元）は軽いが中国語は弱い。",
   "settings.embedBatch": "ベクトルバッチサイズ",
   "settings.embedBatchDesc": "1 リクエストあたりのテキスト数。",
   "settings.embedNote": "先に埋め込みモデルを取得してください。補完はバックグラウンドで実行され、会話をブロックしません。モデル変更時は全量再計算します。",

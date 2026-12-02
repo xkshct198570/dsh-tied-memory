@@ -312,7 +312,7 @@
   "settings.embedEndpoint": "embedding 服务地址",
   "settings.embedEndpointDesc": "Ollama 填 …/api/embed；OpenAI 兼容填 …/v1/embeddings。",
   "settings.embedModel": "embedding 模型",
-  "settings.embedModelDesc": "本机 Ollama 推荐 nomic-embed-text（768 维）或 bge-m3（1024 维）。",
+  "settings.embedModelDesc": "本机 Ollama 推荐 bge-m3（1024 维，中文强）；nomic-embed-text（768 维）更轻但中文语义较弱。",
   "settings.embedBatch": "向量批大小",
   "settings.embedBatchDesc": "单批向量化条数。",
   "settings.embedNote": "本机 Ollama 需先拉 embedding 模型；回填在后台跑，不阻塞对话。换模型会自动全量重算。",

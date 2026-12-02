@@ -312,7 +312,7 @@
   "settings.embedEndpoint": "Embedding endpoint",
   "settings.embedEndpointDesc": "Ollama: .../api/embed; OpenAI-compatible: .../v1/embeddings.",
   "settings.embedModel": "Embedding model",
-  "settings.embedModelDesc": "Local Ollama: nomic-embed-text (768d) or bge-m3 (1024d).",
+  "settings.embedModelDesc": "Local Ollama: bge-m3 (1024d, strong Chinese) first; nomic-embed-text (768d) is lighter but weaker on Chinese.",
   "settings.embedBatch": "Vector batch size",
   "settings.embedBatchDesc": "Texts per embedding request.",
   "settings.embedNote": "Pull an embedding model first; backfill runs in the background and never blocks chat. Model changes trigger a full recompute.",

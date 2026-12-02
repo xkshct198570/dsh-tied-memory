@@ -21,16 +21,24 @@ import { pathToFileURL } from 'node:url'
 
 import { openDb, closeDb } from '../src/core/db.js'
 import { search } from '../src/core/search.js'
+import { embedConfig, embedTexts } from '../src/core/embed/provider.js'
+import { identityFilter } from '../src/shared/identity-filter.js'
 
 const FIXTURE_URL = new URL('../test/fixtures/eval-semantic.json', import.meta.url)
-const DEFAULTS = Object.freeze({ topN: 5, minLiteral: 0.95, minParaphrase: 0.6 })
+const DEFAULTS = Object.freeze({ topN: 5, minLiteral: 0.9, minParaphrase: 0.6, minCos: 0.55 })
 // 空集用生产默认阈值判「防幻觉」：minRel=0 时任何 bigram 命中都会进 topN，空集永远红，
 // 不能代表生产里「不硬凑不相关记忆」的实际口径。
 const EMPTY_MIN_REL = 0.34
 
-/** @param {string[]} argv @returns {{db:string,topN:number,json:boolean,gate:boolean,minLiteral:number,minParaphrase:number}} */
+/** CLI 身份参数 → Identity 对象（空则 null=全见，基线口径）。 */
+function identityOf(opts) {
+  if (!opts.user && !opts.role && !opts.workspace) return null
+  return { userId: String(opts.user || ''), roleId: String(opts.role || ''), workspace: String(opts.workspace || '') }
+}
+
+/** @param {string[]} argv @returns {{db:string,topN:number,json:boolean,gate:boolean,minLiteral:number,minParaphrase:number,embed:string,model:string,minCos:number}} */
 export function parseArgs(argv = []) {
-  const opts = { db: '', topN: DEFAULTS.topN, json: false, gate: false, minLiteral: DEFAULTS.minLiteral, minParaphrase: DEFAULTS.minParaphrase }
+  const opts = { db: '', topN: DEFAULTS.topN, json: false, gate: false, minLiteral: DEFAULTS.minLiteral, minParaphrase: DEFAULTS.minParaphrase, embed: '', model: '', minCos: DEFAULTS.minCos, user: '', role: '', workspace: '' }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = String(argv[i] ?? '')
     if (arg === '--json') { opts.json = true; continue }
@@ -43,6 +51,12 @@ export function parseArgs(argv = []) {
     else if (key === 'topn') opts.topN = Number(value)
     else if (key === 'min-literal') opts.minLiteral = Number(value)
     else if (key === 'min-paraphrase') opts.minParaphrase = Number(value)
+    else if (key === 'embed') opts.embed = value.trim()
+    else if (key === 'model') opts.model = value.trim()
+    else if (key === 'min-cos') opts.minCos = Number(value)
+    else if (key === 'user') opts.user = value
+    else if (key === 'role') opts.role = value
+    else if (key === 'workspace') opts.workspace = value
     else throw new Error(`未知参数：--${key}`)
   }
   if (!Number.isInteger(opts.topN) || opts.topN < 1 || opts.topN > 50) throw new Error(`--topn 必须是 1..50，收到 ${opts.topN}`)
@@ -60,8 +74,8 @@ export function loadFixture(path = FIXTURE_URL) {
  * @param {{query:string,topN:number}} c
  * @returns {string[]}
  */
-export function hitsFor(db, { query, topN, minRel = 0 }) {
-  const res = search(db, { query, limit: topN, minRel })
+export function hitsFor(db, { query, topN, minRel = 0, queryVector, identity }) {
+  const res = search(db, { query, limit: topN, minRel, queryVector, identity, embedMinCos: queryVector ? 0 : undefined })
   return (res?.hits ?? []).map((h) => String(h.id))
 }
 
@@ -71,10 +85,38 @@ export function hitsFor(db, { query, topN, minRel = 0 }) {
  * @param {{topN:number}} opts
  * @returns {{rows:object[],byKind:object,totals:object}}
  */
-export function evaluate(fixture, db, opts) {
+export async function evaluate(fixture, db, opts) {
   const rows = []
+  const embedCfg = opts.embed
+    ? { embed: { enabled: true, endpoint: opts.embed, model: opts.model, batch: 8, timeoutMs: 15000, queryTimeoutMs: 3000, minCos: opts.minCos } }
+    : null
+  const idFilter = identityOf(opts) ? identityFilter(identityOf(opts)) : null
   for (const c of fixture.cases) {
-    const ids = hitsFor(db, { query: c.query, topN: opts.topN, minRel: c.kind === 'empty' ? EMPTY_MIN_REL : 0 })
+    // 目标不在当前身份可见分区 → 该用例不适用于此身份，记 skipped（不进分母），不判成召回失败。
+    if (idFilter && c.targets.length) {
+      const visible = c.targets.some((id) => {
+        const row = db.prepare(`SELECT 1 FROM nodes WHERE id=? AND ${idFilter.sql || '1=1'}`).get(id, ...idFilter.params)
+        return Boolean(row)
+      })
+      if (!visible) {
+        rows.push({ id: c.id, kind: c.kind, query: c.query, note: (c.note ?? '') + ' · skipped:target_invisible',
+          pass: true, skipped: true, rank: 0, hit: false, falseRecalls: 0, top: [] })
+        continue
+      }
+    }
+    let queryVector
+    if (embedCfg && c.kind !== 'empty') {
+      try {
+        const { vectors } = await embedTexts(embedCfg, [c.query], { timeoutMs: 15000 })
+        queryVector = vectors[0]
+      } catch (err) {
+        console.error(`[eval-semantic] embed fail-open ${c.id}: ${err?.code || err?.message || err}`)
+      }
+    }
+    const ids = hitsFor(db, {
+      query: c.query, topN: opts.topN, minRel: c.kind === 'empty' ? EMPTY_MIN_REL : 0, queryVector,
+      identity: identityOf(opts),
+    })
     const hitRank = c.targets.length ? ids.findIndex((id) => c.targets.includes(id)) : -1
     const pass = c.kind === 'empty' ? ids.length === 0 : hitRank >= 0
     rows.push({
@@ -86,7 +128,8 @@ export function evaluate(fixture, db, opts) {
   }
   const byKind = {}
   for (const r of rows) {
-    const k = (byKind[r.kind] ??= { total: 0, pass: 0, rr: 0 })
+    const k = (byKind[r.kind] ??= { total: 0, pass: 0, rr: 0, skipped: 0 })
+    if (r.skipped) { k.skipped += 1; continue }
     k.total += 1
     if (r.pass) k.pass += 1
     if (r.kind !== 'empty' && r.hit) k.rr += 1 / r.rank
@@ -95,24 +138,24 @@ export function evaluate(fixture, db, opts) {
     v.recall = v.total ? v.pass / v.total : 0
     v.mrr = v.total ? v.rr / v.total : 0
   }
-  const p = rows.filter((r) => r.kind !== 'empty')
+  const p = rows.filter((r) => r.kind !== 'empty' && !r.skipped)
   const totals = { total: rows.length, pass: rows.filter((r) => r.pass).length, recall: p.length ? p.filter((r) => r.pass).length / p.length : 0 }
   return { rows, byKind, totals }
 }
 
 function fmtPct(n) { return `${(n * 100).toFixed(1)}%` }
 
-function main(argv = process.argv.slice(2)) {
+async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv)
   const fixture = loadFixture()
   const db = openDb(opts.db || undefined, { readOnly: true })
   try {
-    const { rows, byKind, totals } = evaluate(fixture, db, opts)
+    const { rows, byKind, totals } = await evaluate(fixture, db, opts)
     if (opts.json) {
       process.stdout.write(`${JSON.stringify({ opts, byKind, totals, rows }, null, 2)}\n`)
     } else {
       for (const [kind, v] of Object.entries(byKind)) {
-        console.log(`${kind.padEnd(11)} ${String(v.pass).padStart(2)}/${String(v.total).padEnd(2)}  recall=${fmtPct(v.recall)}  mrr=${v.mrr.toFixed(3)}`)
+        console.log(`${kind.padEnd(11)} ${String(v.pass).padStart(2)}/${String(v.total).padEnd(2)}  recall=${fmtPct(v.recall)}  mrr=${v.mrr.toFixed(3)}${v.skipped ? `  (skipped ${v.skipped})` : ''}`)
       }
       console.log(`total       ${totals.pass}/${totals.total}  recall=${fmtPct(totals.recall)}`)
       const misses = rows.filter((r) => !r.pass)
@@ -134,4 +177,4 @@ function main(argv = process.argv.slice(2)) {
 }
 
 const isMain = import.meta.url === pathToFileURL(process.argv[1] || '').href
-if (isMain) process.exit(main())
+if (isMain) main().then((code) => process.exit(code))

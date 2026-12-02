@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T18:37:29.257Z",
+  "generatedAt": "2026-12-02T18:52:52.549Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -19,7 +19,7 @@
     "src/core/distill.js": 196,
     "src/core/embed.js": 10,
     "src/core/embed/backfill.js": 95,
-    "src/core/embed/fuse.js": 48,
+    "src/core/embed/fuse.js": 55,
     "src/core/embed/provider.js": 126,
     "src/core/embed/query-vector.js": 15,
     "src/core/embed/semantic-judge.js": 24,
@@ -233,7 +233,7 @@
     "test/hook/tools.test.mjs": 537,
     "test/hook/wrap-ingest.test.mjs": 185,
     "test/hook/wrap-layer.test.mjs": 70,
-    "test/integration/embed-search.test.mjs": 77,
+    "test/integration/embed-search.test.mjs": 84,
     "test/integration/plugin-load.test.mjs": 77,
     "test/integration/session-wrap-host.test.mjs": 105,
     "test/integration/tools-host.test.mjs": 45,
@@ -296,7 +296,7 @@
     "scripts/check-test-counts.mjs": 43,
     "scripts/check.mjs": 487,
     "scripts/compare-baseline.mjs": 283,
-    "scripts/eval-semantic.mjs": 94,
+    "scripts/eval-semantic.mjs": 134,
     "scripts/eval.mjs": 219,
     "scripts/gate-facade-exports.mjs": 82,
     "scripts/i18n-check.mjs": 170,
