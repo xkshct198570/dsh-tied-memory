@@ -19,7 +19,9 @@ Local-first long-term memory for DeepSeek Harness sessions: recall relevant memo
 
 ## Install
 
-- **Market**: add this project's index source (format 1) in the DSH plugin market and search `dsh-whale-memory` (once listed).
+- **Market**: add this project's index source (format 1) in the DSH plugin market and search `DSH Tied Memory` (package `dsh-whale-memory`).
+  - Primary (GitHub Pages): `https://xkshct198570.github.io/dsh-tied-memory/market-index.json`
+  - Backup (Release asset): `https://github.com/xkshct198570/dsh-tied-memory/releases/latest/download/market-index.json`
 - **GitHub Release**: `dsh plugin --profile <profile> add <release-tarball.tgz>`, or choose the tarball on the Plugins page.
 - **Local development**: install with `link:<repository-directory>` from the plugin manager. Run `pnpm install` first; rebuild and restart after code changes. `link:` is for development; market indexes use published packages.
 - Works out of the box: local store, automatic recall, six-tab panel; no extra service and no API key.

@@ -19,7 +19,9 @@
 
 ## 安装
 
-- **插件市场**：在 DSH 的插件市场里添加本项目的索引地址（format 1 索引），搜索 `dsh-whale-memory` 安装。
+- **插件市场**：在 DSH 的插件市场里添加本项目的索引地址（format 1 索引），搜索 `DSH Tied Memory`（包名 `dsh-whale-memory`）安装。
+  - 主源（GitHub Pages，可达性最好）：`https://xkshct198570.github.io/dsh-tied-memory/market-index.json`
+  - 备用（Release 资产，随版本发布）：`https://github.com/xkshct198570/dsh-tied-memory/releases/latest/download/market-index.json`
 - **本机开发（link）**：在 DSH 插件管理里用 `link:<本仓绝对目录>` 安装（源码/开发版 DSH 提供；先 `pnpm install` 并构建，改代码后需重建并重启）。`config` 留空即可，默认值由 schema 兜底；`link:` 只用于开发，市场索引要求 npm 发布版本。
 - 装好即用：默认本地库、自动召回、面板六页签；不需要另装服务，也不需要填密钥。
 

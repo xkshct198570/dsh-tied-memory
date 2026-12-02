@@ -35,5 +35,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dsh-whale-memory.tgz SHA256SUMS.txt \
+          gh release create "$GITHUB_REF_NAME" dsh-whale-memory.tgz SHA256SUMS.txt market-index.json \
             --title "$GITHUB_REF_NAME" --generate-notes

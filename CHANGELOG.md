@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.5 — 2026-12-03（双索引源：GitHub Pages + Release 资产）
+
+- **索引源双路**：GitHub Pages 主源 `https://xkshct198570.github.io/dsh-tied-memory/market-index.json`（实测 200，内容 sha 与仓库一致）；
+  Release 备用源 `…/releases/latest/download/market-index.json`（release workflow 已附带该资产）。
+  原因：本机网络对 `raw.githubusercontent.com`/jsdelivr 的 TLS 连接被重置，raw 索引拉不到；Pages 与 release-assets 实测可达。
+- README 双语安装段写明两个索引地址；`release.yml` 在 `gh release create` 时附带 `market-index.json`。
+
 ## 0.9.4 — 2026-12-03（展示名改为 DSH Tied Memory）
 
 - **展示名区分**：对外展示名改为 **DSH Tied Memory**（中文「鲸忆记忆中枢」保留）；与同名仓库 `Nukum1zuMeigu/dsh-whale-memory`（人格注入 + Markdown 记忆）在 README/市场索引/描述中明确区分。
