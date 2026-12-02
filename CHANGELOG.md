@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.6 — 2026-12-03（Release 备用索引取 main 最新）
+
+- **修：Release 资产索引落后一版**。`release.yml` 现在 `git fetch origin main` 后从 `origin/main:market-index.json` 取值再挂资产，
+  避免「tag commit 的索引没有本版条目」（0.9.5 的 Release 资产实测仍是 0.9.4 索引）。
+- 双索引源口径：GitHub Pages = main 实时（主），Release 资产 = 发布时 main 快照（备）。
+
 ## 0.9.5 — 2026-12-03（双索引源：GitHub Pages + Release 资产）
 
 - **索引源双路**：GitHub Pages 主源 `https://xkshct198570.github.io/dsh-tied-memory/market-index.json`（实测 200，内容 sha 与仓库一致）；
