@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T19:08:11.347Z",
+  "generatedAt": "2026-12-02T20:36:59.018Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -101,7 +101,7 @@
     "src/host/reflect-trigger.js": 108,
     "src/host/routes.js": 9,
     "src/host/routes/common.js": 64,
-    "src/host/routes/config-sync.js": 115,
+    "src/host/routes/config-sync.js": 116,
     "src/host/routes/config-util.js": 59,
     "src/host/routes/identity-override.js": 34,
     "src/host/routes/nodes-review.js": 63,

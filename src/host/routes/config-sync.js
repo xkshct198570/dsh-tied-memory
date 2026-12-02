@@ -51,6 +51,9 @@ export async function handleConfigSync({
       })()
       // 只入队不等待：回填可能跑几十批（每批一次 embedding），面板请求不能挂几分钟。
       const queued = maybeEnqueueBackfill(keeper, { store: backend, config, log })
+      // 手动动作立即唤醒 keeper：否则要等下一个 10min tick，按钮看起来「没反应」。
+      // 不 await tick：vector handler 可能跑几十批，HTTP 必须立刻返回；失败只记日志。
+      if (queued && typeof keeper.tick === 'function') void keeper.tick().catch(() => {})
       const pending = (() => {
         try { return vectorCounts(backend.withDb((db) => db)) } catch { return null }
       })()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 — 2026-12-03（手动回填立即唤醒 keeper + live 验收）
+
+- **手动回填不再等 10min tick**：`/embed/backfill` 入队后 `void keeper.tick()` 立即唤醒（不 await，HTTP 立刻返回）。
+  旧行为按钮点了要等下一个 keeper tick（默认 600s），看起来「没反应」。
+- **live 验收（0.9.2 → 0.9.3 前实测）**：bge-m3 回填 757 节点 / 0 失败；`/stats.health.vector={pending:0,ready:757,failed:0}`；
+  评测 `literal 92.0% / paraphrase 68.0% / empty 100%`（DSH 身份，跳过 3 条跨分区目标）。
+- 测试 1292（1291 pass / 1 skip / 0 fail）。
+
 ## 0.9.2 — 2026-12-03（导入向量态 / MERGE 重算 / 失败重试）
 
 - **导入向量态回落（真 bug）**：JSONL 不含 `embedding` BLOB，导入源库的 `vector_state=ready/failed` 现回落 `pending`（等回填）；
