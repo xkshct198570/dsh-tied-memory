@@ -154,6 +154,14 @@ node scripts/i18n-check.mjs # zh/en/ja locale keys
 
 Clean-install smoke (does not touch your live profile): create a temporary `DSH_HOME`, bootstrap a fresh `web` profile, install this package, then boot on `--port 0` and check `/whale-memory/api/rules` + `/rules/health`. The repository's CI runs the same static gates and full test suite on every push.
 
+## Development and testing
+
+- **Semantic recall evaluation**: `node scripts/eval-semantic.mjs --db ~/.dsh/whale-memory --embed <embedding-endpoint> --model bge-m3 --user <uid> --workspace <ws>`;
+  recall@k/MRR by node id; `--gate` enforces literal ≥90% / paraphrase ≥60% / empty 0 false recalls.
+- **Measured locally** (bge-m3, DSH identity, 3 cross-partition targets skipped): literal 92.0% / paraphrase 68.0% / empty 100%.
+- The set lives in `test/fixtures/eval-semantic.json` and is bound to this machine's node ids; running it elsewhere needs the matching nodes imported (seed JSONL not shipped yet).
+- **Gates**: `npm test` → `node scripts/check.mjs` → `lint-size` → `i18n-check` → `manual-build --check` → `build-client --check` → `compare-baseline`.
+
 ## Migration and failure handling
 
 - Legacy migration and rollback: see `docs/MIGRATION.md` and `docs/DETAIL.en.md`.

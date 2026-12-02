@@ -6,7 +6,7 @@
 
 给 DeepSeek Harness 会话加一层**可查、可审、可迁移的本地长期记忆**：对话前自动召回相关记忆并注入上下文，平时在面板里查看、编辑、导入导出。
 
-> 当前版本 **0.9.0**：本地 SQLite 记忆库、对话自动召回、六页签面板、写入审计与采纳信号、双轨同步与 outbox、观测指标与日报、旧库迁移审计；规则真源在 `~/.dsh/rules`（提案制、plan/apply、墓碑编号、健康检查）。0.9.0 解封语义召回：`embed` 组回到面板（默认关），查询向量与关键词两路融合（余弦过阈值才收），回填在后台跑、失败可见；新增 60 条语义评测（`scripts/eval-semantic.mjs`）与同义判重付费半（`write.semanticJudge=embed`，默认关，只产审核候选）。0.8.x 的分层/首轮画像/自动反思/收尾/判重并集/单实例租约全保留。
+> 当前版本 **0.9.6**（展示名 **DSH Tied Memory**）：本地 SQLite 记忆库、对话自动召回、六页签面板、写入审计与采纳信号、双轨同步与 outbox、观测指标与日报、旧库迁移审计；规则真源在 `~/.dsh/rules`（提案制、plan/apply、墓碑编号、健康检查）。0.9.x 落地语义召回（`embed` 组，默认关；关键词 + 语义 RRF 融合；回填后台跑、失败可见）与同义判重付费半（`write.semanticJudge=embed`，默认关，只产审核候选）；并修复导入向量态回落、MERGE 重算、手动回填即时唤醒。评测与门禁命令见「开发与测试」。
 > 运行要求：DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0`（内置 SQLite）。
 
 ## 亮点
@@ -116,6 +116,14 @@
 - 注入侧单条最多 **300 字**，超长只截注入文本、不改库；每轮总预算见上（`charBudget` 与意图档取较小值，**设为 0 就是完全不注入**）。
 - 检索每路最多取 50 条候选、单次最多 150 条；不做参数化记忆，也不在线用 LLM 逐条判矛盾。
 - 后台同时只跑 1 个作业，内存紧张时自动延后；反思/收尾默认单轮 ≤8 条，收尾材料 ≤12000 码点；邻居注记 `context_note` ≤200 字。
+
+## 开发与测试
+
+- **语义召回评测**：`node scripts/eval-semantic.mjs --db ~/.dsh/whale-memory --embed <embedding-endpoint> --model bge-m3 --user <uid> --workspace <ws>`；
+  按 node id 判 recall@k/MRR，`--gate` 卡 literal ≥90% / paraphrase ≥60% / empty 0 误召。
+- **本机实测**（bge-m3，DSH 身份，跳过 3 条跨分区目标）：literal 92.0% / paraphrase 68.0% / empty 100%。
+- 评测集在 `test/fixtures/eval-semantic.json`，绑本机库 node id；跨机器复跑需先导入对应节点（种子 JSONL 尚未随包发布）。
+- **门禁**：`npm test` → `node scripts/check.mjs` → `lint-size` → `i18n-check` → `manual-build --check` → `build-client --check` → `compare-baseline`。
 
 ## 迁移
 

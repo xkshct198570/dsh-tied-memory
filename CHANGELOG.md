@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.7 — 2026-12-03（README/使用说明对齐 0.9.x 现状）
+
+- **使用说明（面板「使用说明」）**：版本行 0.8.3→0.9.6；「向量检索已封存」改为「语义召回默认关、可开、需 embedding 服务（推荐 bge-m3）与回填/重试」；术语表与 FAQ（同义判重）同步。
+- **README 双语**：版本行改 0.9.6（展示名 DSH Tied Memory）；评测从版本叙述移到新增「开发与测试」小节（命令、实测 92%/68%/100%、种子依赖、门禁顺序）。
+
 ## 0.9.6 — 2026-12-03（Release 备用索引取 main 最新）
 
 - **修：Release 资产索引落后一版**。`release.yml` 现在 `git fetch origin main` 后从 `origin/main:market-index.json` 取值再挂资产，
