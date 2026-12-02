@@ -160,7 +160,7 @@ Clean-install smoke (does not touch your live profile): create a temporary `DSH_
 
 ## Repository
 
-<https://github.com/xkshct198570/dsh-whale-memory> · Issues and releases: GitHub Releases.
+<https://github.com/xkshct198570/dsh-tied-memory> · Issues and releases: GitHub Releases.
 
 ## License
 

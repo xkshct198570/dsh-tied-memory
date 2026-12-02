@@ -111,10 +111,10 @@
   "author": "大肥鱼",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xkshct198570/dsh-whale-memory.git"
+    "url": "git+https://github.com/xkshct198570/dsh-tied-memory.git"
   },
-  "homepage": "https://github.com/xkshct198570/dsh-whale-memory#readme",
+  "homepage": "https://github.com/xkshct198570/dsh-tied-memory#readme",
   "bugs": {
-    "url": "https://github.com/xkshct198570/dsh-whale-memory/issues"
+    "url": "https://github.com/xkshct198570/dsh-tied-memory/issues"
   }
 }

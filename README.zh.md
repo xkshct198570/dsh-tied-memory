@@ -129,7 +129,7 @@
 
 ## 仓库
 
-<https://github.com/xkshct198570/dsh-whale-memory> · 问题与发布：Releases。
+<https://github.com/xkshct198570/dsh-tied-memory> · 问题与发布：Releases。
 
 ## License
 
