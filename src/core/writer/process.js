@@ -9,6 +9,7 @@ import {
   validLayer, validLevel, validMemoryType,
 } from './decide.js'
 import { privacyCheck } from './privacy.js'
+import { resetVectorMetaFor } from '../embed.js'
 import { isActiveHashConflict, recordEvolution, recordWrite, withTx } from './audit.js'
 
 /** minConfidence 缺省（架构书 §5.1）：distill 缺 confidence 时按 0.5 走，低于它转审核。 */
@@ -282,6 +283,7 @@ function processEventInTx(db, event, config = {}) {
             db.prepare(`UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, updated_at=?${vecReset} WHERE id=?`)
               .run(text, contentHash(text), bigrams(text), ts, targetId)
           }
+          if (embedOn) resetVectorMetaFor(db, [targetId])
           if (String(before.text ?? '') !== text) {
             recordEvolution(db, {
               ts, fromId: targetId, toId: targetId, field: 'text',

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.2 — 2026-12-03（导入向量态 / MERGE 重算 / 失败重试）
+
+- **导入向量态回落（真 bug）**：JSONL 不含 `embedding` BLOB，导入源库的 `vector_state=ready/failed` 现回落 `pending`（等回填）；
+  导出仍保真源值。旧行为会让健康位显示 ready、语义召回却永远召不回。契约测试同步更新并写明原因。
+- **MERGE 改正文清零 attempts**：`resetVectorMetaFor` 在 MERGE 事务内删该节点 `vector_meta`；否则失败过 3 次的节点
+  即使正文改了也会被 `pendingRows` 永久跳过。
+- **手动回填重试失败项**：`/embed/backfill` 显式动作先 `retryFailedVectors`（attempts=0 + 回 pending），面板提示重试条数；
+  自动 maintenance 不重置，避免无限重试烧算力。
+- 测试 **1292（1290 pass / 1 fail→0 / 1 skip）**；schema v8 不变。
+
 ## 0.9.1 — 2026-12-03（RRF 融合定稿 + 语义实测口径）
 
 - **融合改为标准 RRF（k=60）**：FTS/扩散按现有顺序取 rank、语义按余弦降序取 rank；`score = rrf × (k+1) × gain × mult`。

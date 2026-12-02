@@ -165,6 +165,41 @@ export function markFailed(db, ids) {
 }
 
 /**
+ * 显式重试失败项（手动「立即回填」时调用）：attempts 清零 + 状态回 pending。
+ * 只在人工动作里用；自动 maintenance 不调用，避免无限重试烧算力。
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @returns {{ retried:number }}
+ */
+export function retryFailedVectors(db) {
+  ensureVectorMeta(db)
+  let retried = 0
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const info = db.prepare("UPDATE nodes SET vector_state='pending' WHERE status='active' AND vector_state='failed'").run()
+    retried = Number(info?.changes || 0)
+    db.prepare("UPDATE vector_meta SET attempts=0 WHERE node_id IN (SELECT id FROM nodes WHERE vector_state='pending')").run()
+    db.exec('COMMIT')
+  } catch (err) {
+    try { db.exec('ROLLBACK') } catch { /* noop */ }
+    throw err
+  }
+  return { retried }
+}
+
+/**
+ * 清指定节点的向量元数据（MERGE 改正文后必须清零 attempts，否则失败过的节点会被永久跳过）。
+ * 不 BEGIN：调用方通常已在事务里（writer.process 的 MERGE）。
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {string[]} ids
+ */
+export function resetVectorMetaFor(db, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return
+  ensureVectorMeta(db)
+  const placeholders = ids.map(() => '?').join(',')
+  db.prepare(`DELETE FROM vector_meta WHERE node_id IN (${placeholders})`).run(...ids.map(String))
+}
+
+/**
  * 当前库的向量模型/维度（取多数行；空库返回 null）。
  * @param {import('node:sqlite').DatabaseSync} db
  * @returns {{ model:string, dim:number }|null}

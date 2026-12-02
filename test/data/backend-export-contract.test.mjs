@@ -68,11 +68,15 @@ test('export→import 往返保字段（origin/trace_id/状态/双时态/命中/
     assert.equal(got.ok, true)
     for (const field of [
       'origin', 'trace_id', 'status', 'valid_at', 'invalid_at', 'superseded_by',
-      'hits', 'last_hit_at', 'vector_state', 'weight', 'context_note',
+      'hits', 'last_hit_at', 'weight', 'context_note',
       'level', 'memory_type', 'source', 'pinned', 'expired_at',
     ]) {
       assert.deepEqual(got.node[field], row[field], `${field} 必须往返保真`)
     }
+    // 向量态契约（0.9.2 变更）：导出仍保真 ready；但导入 JSONL 不含 embedding BLOB，
+    // 必须回落 pending 等回填——旧断言「ready 原样往返」会让健康位显示 ready 却永远召不回。
+    assert.equal(row.vector_state, 'ready', '导出必须保真源向量态')
+    assert.equal(got.node.vector_state, 'pending', '导入无 BLOB 的 ready 必须回落 pending')
     assert.equal(got.node.origin, 'gateway.py:3982', 'origin 不得回落 import')
     assert.equal(got.node.trace_id, 'tr-p3e-contract', 'trace_id 不得丢')
   } finally { src.backend.dispose(); dst.backend.dispose(); rmSync(src.dir, { recursive: true, force: true }); rmSync(dst.dir, { recursive: true, force: true }) }

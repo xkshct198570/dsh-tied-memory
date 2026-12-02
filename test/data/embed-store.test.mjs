@@ -11,7 +11,7 @@ import { closeDb, openDb } from '../../src/core/db.js'
 import { insertNodeRow } from '../../src/core/writer/process.js'
 import {
   MAX_VECTOR_ATTEMPTS, cosine, currentVectorMeta, deserializeVector, ensureVectorMeta,
-  markFailed, pendingRows, resetVectorsForModel, serializeVector, vectorCounts, writeVectors,
+  markFailed, pendingRows, resetVectorMetaFor, resetVectorsForModel, serializeVector, vectorCounts, writeVectors,
 } from '../../src/core/embed/store.js'
 
 function freshDb(t) {
@@ -71,6 +71,17 @@ test('失败标记：attempts+1，到上限后不再取批', (t) => {
   const meta = db.prepare('SELECT attempts FROM vector_meta WHERE node_id=?').get(id)
   assert.equal(Number(meta.attempts), MAX_VECTOR_ATTEMPTS)
   assert.equal(db.prepare('SELECT vector_state FROM nodes WHERE id=?').get(id).vector_state, 'failed')
+})
+
+test('resetVectorMetaFor：清 attempts 后失败节点重新进 pending 批（MERGE 重算路径）', (t) => {
+  const db = freshDb(t)
+  ensureVectorMeta(db)
+  const id = node(db, '失败后改正文的节点')
+  for (let i = 0; i < MAX_VECTOR_ATTEMPTS; i += 1) markFailed(db, [id])
+  assert.equal(pendingRows(db, { limit: 16 }).some((r) => r.id === id), false, '到上限后应跳过')
+  resetVectorMetaFor(db, [id])
+  db.prepare("UPDATE nodes SET vector_state='pending' WHERE id=?").run(id)
+  assert.equal(pendingRows(db, { limit: 16 }).some((r) => r.id === id), true, '清零 attempts 后应重新可回填')
 })
 
 test('换模型重置：ready/failed 全部回 pending，meta 清空', (t) => {

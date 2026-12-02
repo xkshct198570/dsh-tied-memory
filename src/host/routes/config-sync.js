@@ -8,7 +8,7 @@ import { bool, value } from '../../shared/config-values.js'
 import { resolveRefsDeep } from '../../shared/resolve-refs.js'
 import { statusOf } from '../../shared/error-table.mjs'
 import { HttpSyncTransport, pullFromGateway, pushToGateway } from '../../core/sync.js'
-import { maybeEnqueueBackfill, vectorCounts } from '../../core/embed.js'
+import { maybeEnqueueBackfill, retryFailedVectors, vectorCounts } from '../../core/embed.js'
 import { PREFIX } from './prefix.js'
 import {
   deepMergeLeaf, echoConfig, pickConfigKeys, readBackConfig, syncRuntimeConfig,
@@ -42,12 +42,16 @@ export async function handleConfigSync({
       if (req.method !== 'POST') return sendMethodNotAllowed(res, 'POST')
       if (!bool(config?.embed?.enabled, false)) return sendJson(res, 501, { ok: false, error: 'embed_disabled' })
       if (!keeper || typeof keeper.enqueue !== 'function') return sendJson(res, 501, { ok: false, error: 'keeper_unavailable' })
+      // 手动动作允许重试失败项（自动 maintenance 不重置，避免无限重试烧算力）。
+      const retried = (() => {
+        try { return retryFailedVectors(backend.withDb((db) => db)).retried } catch { return 0 }
+      })()
       // 只入队不等待：回填可能跑几十批（每批一次 embedding），面板请求不能挂几分钟。
       const queued = maybeEnqueueBackfill(keeper, { store: backend, config, log })
       const pending = (() => {
         try { return vectorCounts(backend.withDb((db) => db)) } catch { return null }
       })()
-      return sendJson(res, 200, { ok: true, queued, pending })
+      return sendJson(res, 200, { ok: true, queued, pending, retried })
     }
 
 

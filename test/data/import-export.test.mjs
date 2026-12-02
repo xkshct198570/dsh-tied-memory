@@ -122,6 +122,24 @@ test('导入枚举回落：非法 status/vector_state 回落默认，context_not
   } finally { b.dispose() }
 })
 
+test('导入 vector_state=ready/failed 回落 pending（导入不含 embedding BLOB）', async () => {
+  const b = fresh()
+  try {
+    const jsonl = [
+      JSON.stringify({ id: 'n-ready', text: '导入 ready 节点', vector_state: 'ready' }),
+      JSON.stringify({ id: 'n-failed', text: '导入 failed 节点', vector_state: 'failed' }),
+      JSON.stringify({ id: 'n-none', text: '导入 none 节点', vector_state: 'none' }),
+    ].join('\n')
+    const r = await b.importJsonl({ jsonl, identity: ident })
+    assert.equal(r.ok, true)
+    assert.equal(r.added, 3)
+    // ready/failed 无向量 → pending 等回填，避免「健康位 ready、召不回」。
+    assert.equal((await b.getNode('n-ready')).node.vector_state, 'pending')
+    assert.equal((await b.getNode('n-failed')).node.vector_state, 'pending')
+    assert.equal((await b.getNode('n-none')).node.vector_state, 'none')
+  } finally { b.dispose() }
+})
+
 // ---------------------------------------------------------------------------
 // 2. 导出身份过滤
 // ---------------------------------------------------------------------------

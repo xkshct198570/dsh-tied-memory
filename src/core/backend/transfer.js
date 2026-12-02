@@ -17,7 +17,7 @@ const NODE_TYPES = new Set(['semantic', 'procedural', 'episodic', 'mixed'])
 
 const NODE_SOURCES = new Set(['owner', 'self', 'group', 'web', 'tool', 'import'])
 
-// [SHELVED 封存] vector_state 是语义召回预留列：导入/导出仍保真（旧 JSONL 有值也不丢），
+// vector_state 是语义召回列：导入/导出保真枚举，但导入无 embedding BLOB 时 ready/failed 回落 pending（0.9.1）。
 // 但当前没有消费者；不要把它当功能未完成去"修"。恢复见延后文档 §1.1。
 const VECTOR_STATES = new Set(['none', 'pending', 'ready', 'failed'])
 
@@ -117,6 +117,16 @@ function planImportRows(row, identity, { ts, seq, forceIdentity = false }) {
   const text = normalize(raw)
   if (!text) return { kind: 'error', reason: 'invalid_text', textHash: contentHash(raw) }
 
+/**
+ * 导入不含 embedding BLOB：源库的 ready/failed 必须回落 pending（等待回填），
+ * 否则 vectorCounts 显示 ready、readyRows 却因 embedding 为空永远召不回——假健康位。
+ * @param {'none'|'pending'|'ready'|'failed'} state
+ * @returns {'none'|'pending'}
+ */
+function importVectorState(state) {
+  return state === 'ready' || state === 'failed' ? 'pending' : (state === 'pending' ? 'pending' : 'none')
+}
+
   // 分区列（审计 P1-02）：HTTP 导入必须强制请求身份，行内 user_id/role_id/workspace 不得把
   // 数据写进别的分区；CLI/离线迁移可显式 forceIdentity=false 保留源分区（默认仍强制）。
   const pickPartition = (rowValue, idValue) => String(forceIdentity ? (idValue ?? '') : (rowValue ?? idValue ?? ''))
@@ -134,7 +144,7 @@ function planImportRows(row, identity, { ts, seq, forceIdentity = false }) {
     pinned: row?.pinned === 1 || row?.pinned === true ? 1 : 0,
     hits: Math.max(0, Math.floor(finiteOr(row?.hits, 0))),
     last_hit_at: timeOrNull(row?.last_hit_at),
-    vector_state: pickEnum(row?.vector_state, VECTOR_STATES, 'none'),
+    vector_state: importVectorState(pickEnum(row?.vector_state, VECTOR_STATES, 'none')),
     origin: String(row?.origin ?? '') || 'import',
     trace_id: String(row?.trace_id ?? ''),
     valid_at: timeOrNull(row?.valid_at),
