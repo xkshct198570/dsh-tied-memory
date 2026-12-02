@@ -39,6 +39,18 @@
       },
       "versions": [
         {
+          "version": "0.9.1",
+          "publishTimestamp": 1796237607,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xkshct198570/dsh-whale-memory.git",
+            "commit": "d9823696e80f4cbe43450b4e0f0051abf6ee10f2"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+          }
+        },
+        {
           "version": "0.9.0",
           "publishTimestamp": 1796236686,
           "source": {
