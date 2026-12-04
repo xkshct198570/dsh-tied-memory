@@ -12,7 +12,7 @@ body:
     attributes:
       label: 插件版本
       description: 插件管理里看到的版本，或 package.json 的 version
-      placeholder: "例如 0.9.9"
+      placeholder: "例如 0.10.0"
     validations:
       required: true
   - type: input

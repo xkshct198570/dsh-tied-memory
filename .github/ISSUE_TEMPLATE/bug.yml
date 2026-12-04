@@ -10,7 +10,7 @@ body:
     id: plugin-version
     attributes:
       label: 插件版本
-      placeholder: "例如 0.9.9"
+      placeholder: "例如 0.10.0"
     validations:
       required: true
   - type: input

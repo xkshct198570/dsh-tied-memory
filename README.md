@@ -16,7 +16,7 @@ A local long-term memory layer for DeepSeek Harness: it still remembers you in a
 - **One command**: `dsh plugin add dsh-whale-memory` (available once published on npm).
 - **Local development**: use `link:<absolute repo path>` in plugin management; run `pnpm install` and build first, rebuild after code changes.
 
-Requirements: DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0` (built-in SQLite). Works out of the box; no extra service, no API key. Install the package named `dsh-whale-memory`; it is unrelated to the same-named repo `Nukum1zuMeigu/dsh-whale-memory`. Current version **0.9.9**, see [CHANGELOG](CHANGELOG.md).
+Requirements: DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0` (built-in SQLite). Works out of the box; no extra service, no API key. Install the package named `dsh-whale-memory`; it is unrelated to the same-named repo `Nukum1zuMeigu/dsh-whale-memory`. Current version **0.10.0**, see [CHANGELOG](CHANGELOG.md).
 
 ## 90-second quick start
 
