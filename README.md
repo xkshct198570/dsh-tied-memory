@@ -1,30 +1,28 @@
 # DSH Tied Memory · Whale Memory
 
-[**中文**](README.zh.md) | English
+[中文](README.zh.md) | English
 
-> Display name **DSH Tied Memory**. Unrelated to the other repo `Nukum1zuMeigu/dsh-whale-memory` (persona injection + Markdown memory); this is the whale-memory **rule-source** edition — memories and iron rules live in a local git Markdown repo, auditable and rollback-able. Install by package name `dsh-whale-memory` (kept for compatibility; only the display name differs).
+A local long-term memory layer for DeepSeek Harness: it still remembers you in a new session; say "remember this" and the turn becomes memories and rules; and anything you got wrong can be rolled back.
 
-Local-first long-term memory for DeepSeek Harness sessions: recall relevant memories before each turn, review and edit them in a six-tab panel, and keep rules in a local git Markdown repository where the database is only a search mirror.
+## What it solves
 
-> Current version **0.9.0**: local SQLite memory store, automatic recall, six-tab panel, write auditing and adoption signals, optional two-way sync/outbox, metrics and daily reports, legacy migration auditing, and rule source-of-truth in `~/.dsh/rules`. 0.9.0 un-shelves semantic recall: the `embed` group is back in settings (off by default), query vectors fuse with keyword hits (cosine must pass a threshold), backfill runs in the background and failures stay visible; it also adds a 60-case semantic evaluation (`scripts/eval-semantic.mjs`) and an optional semantic duplicate judge (`write.semanticJudge=embed`, off by default, review candidates only). Layered memory, first-turn profile, reflection, wrap, duplicate-union and the keeper lease are unchanged.
-> Requirements: DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0` (built-in SQLite).
-
-## Why it is useful
-
-- It remembers what you mentioned in passing; switch sessions and it still picks it up.
-- Rules live in local git Markdown, the database is only a search mirror — a bad edit can be rolled back.
-- Six-tab panel: view, edit and roll back memories, rules, recalls and writes.
-- Say "wrap this session up" and it turns the round into memory and rule candidates; the panel can target a specific session, queue a click (202 + progress) and skip auto-wrap per session.
-- No network, no upload, zero dependencies — Node's built-in SQLite.
+- **A new session forgets you**: preferences, decisions and past mistakes are recalled and injected each turn, so you never re-explain.
+- **Rules live in chat**: iron rules are local git Markdown, the database is only a search mirror; propose, diff and roll back from the panel.
+- **Memory you cannot move**: no network, no upload, auditable and exportable; SQLite from Node, zero dependencies.
 
 ## Install
 
-- **Market**: add this project's index source (format 1) in the DSH plugin market and search `DSH Tied Memory` (package `dsh-whale-memory`).
-  - Primary (GitHub Pages): `https://xkshct198570.github.io/dsh-tied-memory/market-index.json`
-  - Backup (Release asset): `https://github.com/xkshct198570/dsh-tied-memory/releases/latest/download/market-index.json`
-- **GitHub Release**: `dsh plugin --profile <profile> add <release-tarball.tgz>`, or choose the tarball on the Plugins page.
-- **Local development**: install with `link:<repository-directory>` from the plugin manager. Run `pnpm install` first; rebuild and restart after code changes. `link:` is for development; market indexes use published packages.
-- Works out of the box: local store, automatic recall, six-tab panel; no extra service and no API key.
+- **Plugin market (recommended)**: add index `https://xkshct198570.github.io/dsh-tied-memory/market-index.json` in the DSH plugin market, then search "DSH Tied Memory".
+- **One command**: `dsh plugin add dsh-whale-memory` (available once published on npm).
+- **Local development**: use `link:<absolute repo path>` in plugin management; run `pnpm install` and build first, rebuild after code changes.
+
+Requirements: DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0` (built-in SQLite). Works out of the box; no extra service, no API key. Install the package named `dsh-whale-memory`; it is unrelated to the same-named repo `Nukum1zuMeigu/dsh-whale-memory`. Current version **0.9.9**, see [CHANGELOG](CHANGELOG.md).
+
+## 90-second quick start
+
+1. Install and reopen DSH: the "DSH Tied Memory" panel appears in the sidebar; the overview shows a three-step guide.
+2. Say "remember this" and the turn becomes memory and rule candidates; you can also add memories directly from the Memory tab.
+3. Search in Memory, review diffs and roll back in Rules; follow the guide if unsure.
 
 ## Use
 
@@ -167,6 +165,13 @@ Clean-install smoke (does not touch your live profile): create a temporary `DSH_
 - Legacy migration and rollback: see `docs/MIGRATION.md` and `docs/DETAIL.en.md`.
 - Broken rules repository: files remain the source of truth; move `.git` to `.git.broken-<ts>` and re-init, then rebuild the manifest from files.
 - With a yellow/red git status, rule reads/writes still work; history and diff use local snapshots.
+
+## Feedback
+
+- Installation or runtime problems: use the "Install report" template, include DSH/plugin versions, OS, install method and the exact error.
+- Bugs: use the "Bug" template with reproduction steps and logs.
+- Feature ideas: use the "Feature request" template.
+- Never upload memory contents; mask private data in screenshots.
 
 ## Repository
 

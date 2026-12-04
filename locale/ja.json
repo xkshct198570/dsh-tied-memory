@@ -1019,5 +1019,18 @@
   "overview.backfill": "今すぐ補完",
   "overview.backfillBusy": "補完中…",
   "overview.backfillDone": "キュー済み",
-  "overview.backfillNone": "補完対象なし"
+  "overview.backfillNone": "補完対象なし",
+  "guide.title": "はじめての方へ：まず3ステップ",
+  "guide.step1": "記憶の入口：AI に「記録して」と一言。そのターンが記憶とルール候補に整理されます。",
+  "guide.step2": "記憶ライブラリで検索・編集・アーカイブ。リコールページで毎ターンの命中を確認。",
+  "guide.step3": "ルールは「ルール」ページに保存。間違えたらロールバックできます。",
+  "guide.openMemory": "記憶ライブラリへ",
+  "guide.openRules": "ルールへ",
+  "guide.dismiss": "わかりました",
+  "tabHint.overview": "全体像：ノード・リコール・採用率。初回は上の3ステップから。",
+  "tabHint.memory": "すべての記憶：検索・詳細・編集・アーカイブ・インポート。",
+  "tabHint.rules": "ルールの真源はローカル Markdown。提案・diff・ロールバック。",
+  "tabHint.recall": "毎ターンのリコール命中と注入量。検索テストも可能。",
+  "tabHint.writes": "書き込み監査：各記憶の由来と候補の採否。",
+  "tabHint.settings": "シーン別スイッチ。初回推奨は未設定のときだけ表示。"
 }

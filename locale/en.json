@@ -1019,5 +1019,18 @@
   "overview.backfill": "Backfill now",
   "overview.backfillBusy": "Backfilling…",
   "overview.backfillDone": "Queued",
-  "overview.backfillNone": "Nothing to backfill"
+  "overview.backfillNone": "Nothing to backfill",
+  "guide.title": "First time here? Three steps",
+  "guide.step1": "Where memories come from: say \"remember this\" and the turn becomes memory and rule candidates.",
+  "guide.step2": "Search, edit and archive in Memory; see what each turn recalled in Recall.",
+  "guide.step3": "Rules live on the Rules tab; roll back anything you got wrong.",
+  "guide.openMemory": "Open Memory",
+  "guide.openRules": "Open Rules",
+  "guide.dismiss": "Got it",
+  "tabHint.overview": "The big picture: nodes, recalls, adoption. Start with the steps above.",
+  "tabHint.memory": "Every memory: search, inspect, edit, archive, import.",
+  "tabHint.rules": "Rules are local Markdown; propose, diff, roll back.",
+  "tabHint.recall": "What each turn recalled and how much was injected; retrieval test.",
+  "tabHint.writes": "Write audit: where each memory came from and whether candidates were accepted.",
+  "tabHint.settings": "Scene-based switches; first-run presets appear only on untouched config."
 }

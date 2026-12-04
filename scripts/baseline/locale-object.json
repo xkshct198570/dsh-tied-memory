@@ -1016,7 +1016,20 @@
     "overview.backfill": "立即回填",
     "overview.backfillBusy": "回填中…",
     "overview.backfillDone": "已入队",
-    "overview.backfillNone": "没有待回填"
+    "overview.backfillNone": "没有待回填",
+    "guide.title": "第一次用？先看这三步",
+    "guide.step1": "记忆从哪来：对 AI 说一句「记一下」，这一轮就整理成记忆和规则候选。",
+    "guide.step2": "记忆库能搜、能改、能归档；召回页看每轮命中了什么、注入了多少。",
+    "guide.step3": "规矩落在「规则」页，改错了能回滚；不用记命令，面板里就能做。",
+    "guide.openMemory": "去记忆库",
+    "guide.openRules": "去规则",
+    "guide.dismiss": "知道了",
+    "tabHint.overview": "全局视图：节点、召回、采纳率；第一次来先按上面的三步走。",
+    "tabHint.memory": "所有记忆都在这：搜、看详情、编辑、归档、导入。",
+    "tabHint.rules": "规矩的真源是本机 Markdown；这里起草、看 diff、回滚。",
+    "tabHint.recall": "每轮召回命中了什么、注入了多少字；也能只做检索测试。",
+    "tabHint.writes": "写入审计：每条记忆怎么进来的，候选是接受还是拒绝。",
+    "tabHint.settings": "按场景分组的开关；首启推荐只在你没改过配置时出现。"
   },
   "en": {
     "meta.title": "Whale Memory",
@@ -2035,7 +2048,20 @@
     "overview.backfill": "Backfill now",
     "overview.backfillBusy": "Backfilling…",
     "overview.backfillDone": "Queued",
-    "overview.backfillNone": "Nothing to backfill"
+    "overview.backfillNone": "Nothing to backfill",
+    "guide.title": "First time here? Three steps",
+    "guide.step1": "Where memories come from: say \"remember this\" and the turn becomes memory and rule candidates.",
+    "guide.step2": "Search, edit and archive in Memory; see what each turn recalled in Recall.",
+    "guide.step3": "Rules live on the Rules tab; roll back anything you got wrong.",
+    "guide.openMemory": "Open Memory",
+    "guide.openRules": "Open Rules",
+    "guide.dismiss": "Got it",
+    "tabHint.overview": "The big picture: nodes, recalls, adoption. Start with the steps above.",
+    "tabHint.memory": "Every memory: search, inspect, edit, archive, import.",
+    "tabHint.rules": "Rules are local Markdown; propose, diff, roll back.",
+    "tabHint.recall": "What each turn recalled and how much was injected; retrieval test.",
+    "tabHint.writes": "Write audit: where each memory came from and whether candidates were accepted.",
+    "tabHint.settings": "Scene-based switches; first-run presets appear only on untouched config."
   },
   "ja": {
     "meta.title": "ホエールメモリ",
@@ -3054,6 +3080,19 @@
     "overview.backfill": "今すぐ補完",
     "overview.backfillBusy": "補完中…",
     "overview.backfillDone": "キュー済み",
-    "overview.backfillNone": "補完対象なし"
+    "overview.backfillNone": "補完対象なし",
+    "guide.title": "はじめての方へ：まず3ステップ",
+    "guide.step1": "記憶の入口：AI に「記録して」と一言。そのターンが記憶とルール候補に整理されます。",
+    "guide.step2": "記憶ライブラリで検索・編集・アーカイブ。リコールページで毎ターンの命中を確認。",
+    "guide.step3": "ルールは「ルール」ページに保存。間違えたらロールバックできます。",
+    "guide.openMemory": "記憶ライブラリへ",
+    "guide.openRules": "ルールへ",
+    "guide.dismiss": "わかりました",
+    "tabHint.overview": "全体像：ノード・リコール・採用率。初回は上の3ステップから。",
+    "tabHint.memory": "すべての記憶：検索・詳細・編集・アーカイブ・インポート。",
+    "tabHint.rules": "ルールの真源はローカル Markdown。提案・diff・ロールバック。",
+    "tabHint.recall": "毎ターンのリコール命中と注入量。検索テストも可能。",
+    "tabHint.writes": "書き込み監査：各記憶の由来と候補の採否。",
+    "tabHint.settings": "シーン別スイッチ。初回推奨は未設定のときだけ表示。"
   }
 }

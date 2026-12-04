@@ -2,28 +2,27 @@
 
 [**English**](README.md) | 中文
 
-> 展示名 **DSH Tied Memory**。与另一个同名仓库 `Nukum1zuMeigu/dsh-whale-memory`（人格注入 + Markdown 记忆）无关；本仓库是「鲸忆」规则真源版：记忆与铁律都以本地 git Markdown 为真源、可审计可回滚。安装认准包名 `dsh-whale-memory`（保持兼容，仅展示名区分）。
+给 DeepSeek Harness 加一层**本地长期记忆**：换个会话还记得你；说一句「记一下」就把这一轮整理成记忆和规则；规矩改错了能回滚。
 
-给 DeepSeek Harness 会话加一层**可查、可审、可迁移的本地长期记忆**：对话前自动召回相关记忆并注入上下文，平时在面板里查看、编辑、导入导出。
+## 它解决什么
 
-> 当前版本 **0.9.9**（展示名 **DSH Tied Memory**）：本地 SQLite 记忆库、对话自动召回、六页签面板、写入审计与采纳信号、双轨同步与 outbox、观测指标与日报、旧库迁移审计；规则真源在 `~/.dsh/rules`（提案制、plan/apply、墓碑编号、健康检查）。0.9.x 落地语义召回（`embed` 组，默认关；关键词 + 语义 RRF 融合；回填后台跑、失败可见）与同义判重付费半（`write.semanticJudge=embed`，默认关，只产审核候选）；并修复导入向量态回落、MERGE 重算、手动回填即时唤醒。评测与门禁命令见「开发与测试」。
-> 运行要求：DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0`（内置 SQLite）。
-
-## 亮点
-
-- 它记住你随口说过的事，换个会话再提，它还能接上。
-- 规则就存在本地 git 的 Markdown 里，数据库只当搜索镜像，改错能回滚。
-- 六页签面板：记忆、规则、召回、写入都能看、能改、能回滚。
-- 收尾时说一句「记一下」，这一轮就整理成记忆和规则候选。
-- 不联网、不上传，零依赖，用 Node 自带的 SQLite。
+- **换个会话就失忆**：它记住你说过的偏好、决定和踩过的坑，每轮自动挑相关的塞回上下文，不用你重复交代。
+- **规矩散在聊天里**：铁律落在本地 git Markdown，数据库只当搜索镜像；提案、diff、回滚都在面板里。
+- **记忆搬不走**：不联网、不上传，可查可审可导出；用 Node 自带 SQLite，零依赖。
 
 ## 安装
 
-- **插件市场**：在 DSH 的插件市场里添加本项目的索引地址（format 1 索引），搜索 `DSH Tied Memory`（包名 `dsh-whale-memory`）安装。
-  - 主源（GitHub Pages，可达性最好）：`https://xkshct198570.github.io/dsh-tied-memory/market-index.json`
-  - 备用（Release 资产，随版本发布）：`https://github.com/xkshct198570/dsh-tied-memory/releases/latest/download/market-index.json`
-- **本机开发（link）**：在 DSH 插件管理里用 `link:<本仓绝对目录>` 安装（源码/开发版 DSH 提供；先 `pnpm install` 并构建，改代码后需重建并重启）。`config` 留空即可，默认值由 schema 兜底；`link:` 只用于开发，市场索引要求 npm 发布版本。
-- 装好即用：默认本地库、自动召回、面板六页签；不需要另装服务，也不需要填密钥。
+- **插件市场（推荐）**：在 DSH 插件市场添加索引 `https://xkshct198570.github.io/dsh-tied-memory/market-index.json`，搜索「DSH Tied Memory / 鲸忆记忆中枢」安装。
+- **一条命令**：`dsh plugin add dsh-whale-memory`（npm 发布后可用）。
+- **本地开发**：插件管理里用 `link:<本仓绝对目录>`；先 `pnpm install` 并构建，改代码后重建并重启。
+
+运行要求：DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0`（内置 SQLite）。装好即用，不用另装服务、不用填密钥。安装认准包名 `dsh-whale-memory`；与同名仓库 `Nukum1zuMeigu/dsh-whale-memory` 无关。当前版本 **0.9.9**，变更见 [CHANGELOG](CHANGELOG.md)。
+
+## 90 秒上手
+
+1. 装好重开 DSH，侧栏出现「鲸忆记忆中枢」；首访概览页有三步引导，照着点就行。
+2. 对 AI 说一句「记一下」，这一轮会整理成记忆和规则候选；也可以直接在「记忆库」新增一条。
+3. 去「记忆库」搜、去「规则」看 diff 和回滚；不确定下一步做什么，回概览按引导走。
 
 ## 用
 
@@ -136,6 +135,13 @@
 - **不注入**：确认 `recall.enabled=true`、`charBudget>0`、`minRel` 没有调得过高、意图预算档位合适；再看概览「零注入率」和召回页——库为空、查询太短（<2 字）或命中都在门槛下，也会不注入。
 - **写入没进库**：`reviewMode=shadow` 时先去「写入与关系」页接受候选；再查 `write.enabled`、`dailyCap`、`ignorePatterns`、单条字数。
 - **索引/健康异常**：概览健康状态里 `fts_aligned=false` 表示全文索引与节点表不一致；先停写入、导出备份，再导入重建，不要手改库文件。
+
+## 反馈
+
+- 装不上、用不了：提 issue 时选「试装反馈」模板，附 DSH 版本、插件版本、系统、安装方式和报错原文。
+- 发现 bug：选「Bug」模板，给复现步骤和日志。
+- 想要功能：选「功能建议」。
+- 不需要上传任何记忆内容；截图里的私人信息请打码。
 
 ## 仓库
 

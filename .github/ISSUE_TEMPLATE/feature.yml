@@ -1,0 +1,22 @@
+name: 功能建议
+description: 想要什么能力、解决什么场景——说清用途即可。
+title: "[建议] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的场景
+      placeholder: "在什么情况下、现在怎么做、哪里别扭"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 希望它怎么解决
+      placeholder: "一句话描述想要的行为；不用写实现"
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: 现在怎么绕过去（可选）

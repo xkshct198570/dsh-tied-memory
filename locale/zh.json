@@ -1019,5 +1019,18 @@
   "overview.backfill": "立即回填",
   "overview.backfillBusy": "回填中…",
   "overview.backfillDone": "已入队",
-  "overview.backfillNone": "没有待回填"
+  "overview.backfillNone": "没有待回填",
+  "guide.title": "第一次用？先看这三步",
+  "guide.step1": "记忆从哪来：对 AI 说一句「记一下」，这一轮就整理成记忆和规则候选。",
+  "guide.step2": "记忆库能搜、能改、能归档；召回页看每轮命中了什么、注入了多少。",
+  "guide.step3": "规矩落在「规则」页，改错了能回滚；不用记命令，面板里就能做。",
+  "guide.openMemory": "去记忆库",
+  "guide.openRules": "去规则",
+  "guide.dismiss": "知道了",
+  "tabHint.overview": "全局视图：节点、召回、采纳率；第一次来先按上面的三步走。",
+  "tabHint.memory": "所有记忆都在这：搜、看详情、编辑、归档、导入。",
+  "tabHint.rules": "规矩的真源是本机 Markdown；这里起草、看 diff、回滚。",
+  "tabHint.recall": "每轮召回命中了什么、注入了多少字；也能只做检索测试。",
+  "tabHint.writes": "写入审计：每条记忆怎么进来的，候选是接受还是拒绝。",
+  "tabHint.settings": "按场景分组的开关；首启推荐只在你没改过配置时出现。"
 }
