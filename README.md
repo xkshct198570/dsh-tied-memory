@@ -171,6 +171,7 @@ Clean-install smoke (does not touch your live profile): create a temporary `DSH_
 - Installation or runtime problems: use the "Install report" template, include DSH/plugin versions, OS, install method and the exact error.
 - Bugs: use the "Bug" template with reproduction steps and logs.
 - Feature ideas: use the "Feature request" template.
+- General questions: use [Discussions](https://github.com/xkshct198570/dsh-tied-memory/discussions).
 - Never upload memory contents; mask private data in screenshots.
 
 ## Repository
