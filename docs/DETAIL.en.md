@@ -17,8 +17,8 @@ Local long-term memory for DeepSeek Harness sessions: recall before each turn, a
 
 ## Install
 
-- Search `dsh-whale-memory` in the Plugins market (once listed);
-- or install the release tarball: `dsh plugin --profile <profile> add <dsh-whale-memory.tgz>`;
+- Search `dsh-tied-memory` in the Plugins market (once listed);
+- or install the release tarball: `dsh plugin --profile <profile> add <dsh-tied-memory.tgz>`;
 - for local development use `link:<repository-directory>`.
 - Requires DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0`.
 

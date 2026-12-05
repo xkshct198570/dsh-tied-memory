@@ -11,7 +11,7 @@
   "metadata": {},
   "plugins": [
     {
-      "name": "dsh-whale-memory",
+      "name": "dsh-tied-memory",
       "title": {
         "en": "Whale Memory (DSH Tied Memory)",
         "zh": "鲸忆记忆中枢（DSH Tied Memory）"

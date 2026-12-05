@@ -1,5 +1,5 @@
 /**
- * dsh-whale-memory Host 入口（S1）。
+ * dsh-tied-memory Host 入口（S1）。
  *
  * 职责边界（厂长令）：只做记忆的记与查；角色/对话属于独立插件，本包零引用。
  * S1 已接线：Config + 只读路由（stats/recent/search/recall-test）+ 召回注入 hook；

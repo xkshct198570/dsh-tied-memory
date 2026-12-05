@@ -18,7 +18,7 @@ export const GITIGNORE_LINES = Object.freeze([
   '*.tmp-*', '.locks/', '.txn/', '.seeded.json', 'proposals/', 'history/',
 ])
 const GIT_TIMEOUT_MS = 5000
-const GIT_IDENT = Object.freeze(['-c', 'user.name=dsh-whale-memory', '-c', 'user.email=rules@local'])
+const GIT_IDENT = Object.freeze(['-c', 'user.name=dsh-tied-memory', '-c', 'user.email=rules@local'])
 
 // ---------------------------------------------------------------------------
 // 提交（显式路径） / 回滚

@@ -17,8 +17,8 @@ DeepSeek Harness のセッション向けのローカル長期記憶です。毎
 
 ## インストール
 
-- Plugins マーケットで `dsh-whale-memory` を検索します（掲載後）。
-- またはリリースの tarball をインストールします：`dsh plugin --profile <profile> add <dsh-whale-memory.tgz>`
+- Plugins マーケットで `dsh-tied-memory` を検索します（掲載後）。
+- またはリリースの tarball をインストールします：`dsh plugin --profile <profile> add <dsh-tied-memory.tgz>`
 - ローカル開発では `link:<repository-directory>` を使います。
 - DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0` が必要です。
 

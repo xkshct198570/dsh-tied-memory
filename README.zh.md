@@ -13,10 +13,10 @@
 ## 安装
 
 - **插件市场（推荐）**：在 DSH 插件市场添加索引 `https://xkshct198570.github.io/dsh-tied-memory/market-index.json`，搜索「DSH Tied Memory / 鲸忆记忆中枢」安装。
-- **一条命令**：`dsh plugin add dsh-whale-memory`（npm 发布后可用）。
+- **一条命令**：`dsh plugin add dsh-tied-memory`（npm 发布后可用）。
 - **本地开发**：插件管理里用 `link:<本仓绝对目录>`；先 `pnpm install` 并构建，改代码后重建并重启。
 
-运行要求：DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0`（内置 SQLite）。装好即用，不用另装服务、不用填密钥。安装认准包名 `dsh-whale-memory`；与同名仓库 `Nukum1zuMeigu/dsh-whale-memory` 无关。当前版本 **0.10.0**，变更见 [CHANGELOG](CHANGELOG.md)。
+运行要求：DSH `>=0.2.2-rc.5 <0.3.0`、Node `>=22.13.0`（内置 SQLite）。装好即用，不用另装服务、不用填密钥。安装认准包名 `dsh-tied-memory`；与同名仓库 `Nukum1zuMeigu/dsh-whale-memory` 无关。当前版本 **0.10.0**，变更见 [CHANGELOG](CHANGELOG.md)。
 
 ## 90 秒上手
 

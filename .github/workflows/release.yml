@@ -31,8 +31,8 @@ jobs:
       - name: Pack release asset (stable filename for /latest/download)
         run: |
           npm pack
-          mv dsh-whale-memory-*.tgz dsh-whale-memory.tgz
-          sha256sum dsh-whale-memory.tgz | tee SHA256SUMS.txt
+          mv dsh-tied-memory-*.tgz dsh-tied-memory.tgz
+          sha256sum dsh-tied-memory.tgz | tee SHA256SUMS.txt
           # 备用索引源必须是 main 最新：tag commit 的 market-index 落后一个版本（market 条目在 tag 之后提交）。
           git fetch origin main --depth=1
           git show origin/main:market-index.json > market-index.json
@@ -40,5 +40,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dsh-whale-memory.tgz SHA256SUMS.txt market-index.json \
+          gh release create "$GITHUB_REF_NAME" dsh-tied-memory.tgz SHA256SUMS.txt market-index.json \
             --title "$GITHUB_REF_NAME" --generate-notes
