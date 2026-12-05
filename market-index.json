@@ -39,6 +39,18 @@
       },
       "versions": [
         {
+          "version": "0.10.1",
+          "publishTimestamp": 1796492985,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xkshct198570/dsh-tied-memory.git",
+            "commit": "79bac99429a0bcd57f1100c1e51631f2a07b2d86"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+          }
+        },
+        {
           "version": "0.9.9",
           "publishTimestamp": 1796256175,
           "source": {
