@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1 — 2026-12-06（命名对照守卫与契约）
+
+- **包名说明**：原包名 `dsh-whale-memory` 与另一作者的既有同名插件重名，为避免混淆改为 `dsh-tied-memory`；插件 id `whale-memory`、数据目录 `~/.dsh/whale-memory`、API 前缀 `/whale-memory/api` 保持不变（不搬库、不破坏既有脚本）。
+- 新增 `test/contract/naming-identity.test.mjs`：锁 package name == cordis patch name == 客户端模块 id；同时钉住插件 id/路由前缀/数据目录的稳定值，防止以后只改一处。
+- README 双语补「命名对照 / Naming map」与重名说明。
+- `CONTRIBUTING.md` 补「Identity and naming」：重命名属于迁移，须备份/迁移/别名/回退；历史设计文档不改名。
+- 包名清理：移除 package.json 中旧名 keyword。
+
 ## 0.10.0 — 2026-12-05（用户视角首屏 + 首访引导 + 试装反馈入口）
 
 - **README 双语首屏重排**：痛点三条 → 一句话 → 安装（市场索引/一条命令/link）→ 90 秒上手，版本功能清单下沉；安装段注明包名与同名仓库无关。

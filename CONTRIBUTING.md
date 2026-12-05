@@ -23,7 +23,7 @@ This plugin intentionally has two names. Changing any of them is a **migration**
 
 | What | Value | Where it lives | May it change? |
 |---|---|---|---|
-| npm package / market entry | `dsh-tied-memory` | `package.json`, `cordis.patch.yml`, `market-index.json` | Yes, with a release + market update |
+| npm package / market entry | `dsh-tied-memory` (renamed from `dsh-whale-memory` to avoid a name collision with another author's plugin) | `package.json`, `cordis.patch.yml`, `market-index.json` | Yes, with a release + market update |
 | Plugin id | `whale-memory` | `cordis.patch.yml` (`id:`), session identity, panel id | Only with a profile/install migration |
 | HTTP route prefix | `/whale-memory/api` | `src/host/routes/prefix.js`, `lib/client-src/00-core.js` (`API`) | Only with an alias for the old prefix |
 | Data directory | `~/.dsh/whale-memory` | `src/core/db.js` (`resolveDataDir`) | Only with DB backup + move + config migration |
