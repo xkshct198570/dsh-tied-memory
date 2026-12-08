@@ -9,6 +9,7 @@
 import { embedConfig, embedTexts } from './provider.js'
 import {
   currentVectorMeta,
+  duePendingCount,
   ensureVectorMeta,
   markFailed,
   pendingRows,
@@ -114,11 +115,13 @@ export function maybeEnqueueBackfill(keeper, { store, config = {}, log = () => {
   const cfg = embedConfig(config)
   if (!cfg.enabled) return false
   try {
-    const pending = store.withDb((db) => {
+    // 只统计「已到退避窗口」的待回填：全是退避中时入队只会产生一条空跑 done job，
+    // 还会把 keeper 的 last_error 清掉，让 B5 的失败在 /stats 消失。
+    const due = store.withDb((db) => {
       ensureVectorMeta(db)
-      return vectorCounts(db).pending
+      return duePendingCount(db, { now: Date.now() / 1000 })
     })
-    if (pending <= 0) return false
+    if (due <= 0) return false
     const inflight = store.withDb((db) => Number(db.prepare(
       "SELECT count(*) AS n FROM jobs WHERE kind='vector' AND state IN ('queued','running')").get()?.n || 0))
     if (inflight > 0) return false

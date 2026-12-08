@@ -79,10 +79,12 @@ function wrapCfg(config) {
   return {
     enabled: bool(w.enabled, true),
     explicit: bool(w.explicit, true),
-    idle: bool(w.idle, true),
-    disposed: bool(w.disposed, true),
+    // B10：与 session-wrap/config 同源默认；后台自动触发还须显式成本确认，否则采集器不入队。
+    idle: bool(w.idle, false),
+    disposed: bool(w.disposed, false),
+    autoCostAck: bool(w.autoCostAck, false),
     idleMinutes: num(w.idleMinutes, 10),
-    maxRunsPerDay: num(w.maxRunsPerDay, 6),
+    maxRunsPerDay: num(w.maxRunsPerDay, 4),
     maxTurns: 20,
     maxChars: num(w.maxMaterialChars, 12000),
     redact: bool(config?.privacy?.redact, true),
@@ -155,7 +157,7 @@ export function installSessionCapture(ctx, {
             if (victim.openTurns.size > 0) {
               evicted.openTurn += 1
               log(`[whale-memory] wrap session evicted with open turn: ${victim.id}`)
-            } else if (!flushedOnce && cfgNow().enabled && cfgNow().idle) {
+            } else if (!flushedOnce && cfgNow().enabled && cfgNow().idle && cfgNow().autoCostAck) {
               // 每次淘汰最多 flush 一个：避免一次涌入 30+ 会话时同步做 30+ 次快照/入队；
               // 其余有材料会话计入 evicted.material，status 可见（不静默）。
               flushedOnce = true
@@ -310,7 +312,7 @@ export function installSessionCapture(ctx, {
       const trigger = rec.pendingIntent && cfg.explicit ? 'explicit' : 'disposed'
       rec.pendingIntent = null
       sessions.delete(sid)
-      if (!cfg.enabled || !cfg.disposed) return
+      if (!cfg.enabled || !cfg.disposed || !cfg.autoCostAck) return
       // disposed 是同步事件：异步入队不阻塞关闭；失败只留日志（没有可回滚的宿主行为）。
       void flushSnapshot(rec, trigger).catch((err) => log(`[whale-memory] wrap disposed fail-open: ${err?.message || err}`))
     } catch (err) {

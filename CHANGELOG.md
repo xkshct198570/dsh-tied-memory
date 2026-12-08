@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.3 — 2026-12-09（对抗审查修复：成本闸/候选额度/观测）
+
+0.10.2 发布后的独立对抗审查发现 7 条功能链断点，本版按严重度全修；0.10.2 的缺陷修复内容见下一节。
+
+- **预热只对 Ollama 协议**：OpenAI 兼容端点（多为云端按量计费）不再每 4 分钟静默发预热请求；`warmMinutes` 仅对本地/自建 Ollama 生效（`skipped=non_local_protocol`）。
+- **候选不占写额度**：`memory_remember` 返回 `CANDIDATE`（影子候选）时只记 rejected、不计成功；连续歧义候选不再耗尽 `maxWritesPerTurn`，真正 durable 写入不被误闸。
+- **采集器同源成本闸**：`session-capture` 的 idle/disposed 默认值与 `session-wrap`/schema 对齐（false/false/4），并要求 `autoCostAck`；未确认时采集器不入队（此前靠下游二次闸兜住）。
+- **回填入队只看到期**：catchup 用 `duePendingCount`（attempts 上限 + `next_at`）判定，节点全在退避时不产生空跑 `done` job；`/stats.health.jobs.last_error` 纳入退避中的 queued job，批次失败在失败窗口内即可见。
+- **面板采纳三态**：召回表按 `used` 0/1/2 渲染「未知/已采纳/未采纳」，不再把"无回复证据"显示成已采纳。
+- **身份跳过可见**：概览身份块显示 `lastSkip.reason`（no_cwd/host_pending/…），不再只有"没有召回"。
+- **采纳回写失败可见**：backend 缺 `markRecallUsed` 或写回失败时记可判定日志（http/hybrid 远端限制不再静默）。
+
+测试：`npm test` **1321 / pass 1320 / skip 1 / fail 0**（2026-12-09 实测）；新增候选额度、预热协议、回填到期、采集器成本闸回归。
+
 ## 0.10.2 — 2026-12-09（语义召回可用性 + 观测真实 + 成本闸）
 
 语义召回此前"有功能但常不可用"：模型卸载后查询必超时、新写入要等次日回填、改正文不清旧向量、失败被记成 job 成功。

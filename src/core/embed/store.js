@@ -108,6 +108,23 @@ export function pendingRows(db, { limit = 16, now = Date.now() / 1000 } = {}) {
 }
 
 /**
+ * 当前「已到退避窗口」的待回填数（catchup 入队判据，与 pendingRows 同一 SQL 条件）。
+ * 为什么单独一个函数：pending 包含退避中的节点；只按 pending>0 入队会让 keeper 空跑 done job。
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {{ now?: number }} [opts]
+ * @returns {number}
+ */
+export function duePendingCount(db, { now = Date.now() / 1000 } = {}) {
+  ensureVectorMeta(db)
+  const ts = Number.isFinite(Number(now)) ? Number(now) : Date.now() / 1000
+  return Number(db.prepare(`SELECT count(*) AS n FROM nodes n
+    LEFT JOIN vector_meta m ON m.node_id = n.id
+    WHERE n.status='active' AND n.vector_state IN ('none','pending')
+      AND COALESCE(m.attempts, 0) < ?
+      AND COALESCE(m.next_at, 0) <= ?`).get(MAX_VECTOR_ATTEMPTS, ts)?.n || 0)
+}
+
+/**
  * 取同身份可参与语义召回的行（ready + 有 embedding）。
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {{ identity?: object|null, limit?: number }} [opts]

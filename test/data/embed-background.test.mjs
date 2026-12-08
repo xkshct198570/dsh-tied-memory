@@ -66,6 +66,14 @@ test('B1 查询预算推导：开启且配置完整时给 queryTimeoutMs；关�
   assert.equal(semanticBudgetMs({ embed: { enabled: false, endpoint: 'http://x/api/embed', model: 'm' } }), 0)
 })
 
+test('B1 预热只对 Ollama 协议：OpenAI 兼容端点不静默发付费请求', async (t) => {
+  const calls = stubFetch(t, () => new Response(JSON.stringify({ data: [{ embedding: [0.1] }] }), { status: 200 }))
+  const out = await runEmbedWarm({ config: cfg({ endpoint: 'https://api.example.com/v1/embeddings' }) })
+  assert.equal(out.ok, false)
+  assert.equal(out.skipped, 'non_local_protocol')
+  assert.equal(calls.length, 0, '非 Ollama 协议不得发预热请求')
+})
+
 test('B1/B3 预热：成功/失败都可判定，健康计数可读到 last_error 与 last_ok', async (t) => {
   embedHealth.reset()
   stubFetch(t, () => new Response(JSON.stringify({ embeddings: [[0.3]] }), { status: 200 }))
@@ -102,6 +110,23 @@ test('B2 短周期触发：pending>0 时入队并踢 keeper；无 pending / 在�
   db.prepare("UPDATE nodes SET vector_state='ready' WHERE id=?").run(id)
   db.prepare("DELETE FROM jobs WHERE kind='vector'").run()
   assert.equal(catchup.kick(), false)
+})
+
+test('B2 入队判据只算到期：全在退避时 catchup 不产生空跑 done job', async (t) => {
+  const { db, store } = freshStore(t)
+  ensureVectorMeta(db)
+  const id = addNode(db, '退避中的节点')
+  // 先制造一次失败：状态 pending + next_at 在 30s 后。
+  stubFetch(t, () => new Response('down', { status: 503 }))
+  await assert.rejects(runVectorBackfill({ store, config: cfg({ batch: 1 }), log: () => {}, maxBatches: 1 }))
+  const jobs = []
+  const keeper = { enqueue: (kind) => { jobs.push(kind); return jobs.length }, tick: async () => ({ ran: [] }) }
+  const catchup = installVectorCatchup({ keeper, store, config: cfg(), log: () => {} })
+  t.after(() => catchup.dispose())
+  assert.equal(catchup.kick(), false, '退避未到不得入队')
+  assert.equal(jobs.length, 0)
+  db.prepare('UPDATE vector_meta SET next_at=0 WHERE node_id=?').run(id)
+  assert.equal(catchup.kick(), true, '到期后必须入队')
 })
 
 test('B5/B9 批次失败：整批失败抛出（job 可见 failed），节点按退避留在 pending', async (t) => {

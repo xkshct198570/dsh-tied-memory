@@ -271,6 +271,24 @@ test('remember：任务句/一次性状态 → NOT_MEMORY（门禁 REJECT，不�
   assert.equal(JSON.parse(candidate.payload).origin, 'tool')
 })
 
+test('B12 候选不占写额度：两次 CANDIDATE 后仍能成功写 2 条 durable', async (t) => {
+  const backend = freshBackend(t)
+  const host = fakeHost({ config: { tools: { maxWritesPerTurn: 2 } } })
+  const { definitions } = host.install({ backend })
+  const agent = agentOf()
+  await host.preStep(agent, 1)
+  for (let i = 0; i < 2; i += 1) {
+    const out = await run(definitions, 'memory_remember', { text: '刚才那个方案可能有问题，先看看' }, execOf(agent))
+    assert.equal(out.action, 'CANDIDATE')
+  }
+  const first = await run(definitions, 'memory_remember', { text: '门禁失败必须阻断发布，不能只看测试全绿' }, execOf(agent))
+  const second = await run(definitions, 'memory_remember', { text: '任何批量测试都必须独立看 exit code' }, execOf(agent))
+  assert.equal(first.ok, true)
+  assert.equal(second.ok, true)
+  // 第三条第 durable 才该被限次（候选没占额）。
+  await rejectsWith(run(definitions, 'memory_remember', { text: '收尾前按清单逐项对账，遗漏同轮补齐' }, execOf(agent)), TOOL_ERROR.RATE_LIMITED)
+})
+
 test('search/read：同会话命中、输出 schema 合法、跨分区 id 按不存在处理', async (t) => {
   const backend = freshBackend(t)
   const host = fakeHost()
@@ -372,10 +390,28 @@ test('每回合写限次：失败/候选不占额，成功 5 次后第 6 次 RAT
   // 先制造两次"不占额"失败：任务句被价值闸拒（NOT_MEMORY 或 CANDIDATE 都算未成功写入）。
   await rejectsWith(run(definitions, 'memory_remember', { text: '下个会话先整合本次需求并更新交接文档' }, execOf(agent)), TOOL_ERROR.NOT_MEMORY)
   await rejectsWith(run(definitions, 'memory_remember', { text: '0.8.0-beta1 已装，PID 576417，重启后生效' }, execOf(agent)), TOOL_ERROR.NOT_MEMORY)
-  for (let index = 0; index < 5; index += 1) {
-    const out = await run(definitions, 'memory_remember', { text: `第 ${index} 条长期规则：任何批量测试都必须独立看 exit code` }, execOf(agent))
+  const pool = [
+    '网关回调端口应固定为 3982',
+    'Core 服务应监听 3980 与 3098 两个端口',
+    '记忆库文件默认位于 data 目录下的 whale.db',
+    '网关启动必须使用 start-gateway.sh 脚本',
+    '还原演练证据必须写入 backup 目录的 JSON 文件',
+    '数据库应使用 WAL 模式并开启外键约束',
+    'FTS 索引应由触发器保持与 nodes 表同步',
+    '身份三元组应包含用户角色与工作区三个字段',
+    '规则文件必须存放在本地 git 仓库的 Markdown 里',
+    '日报应按本地自然日生成并写入 reports 目录',
+    '语义向量应以 Float32 小端 BLOB 存储',
+    'keeper 作业失败应按六十秒三百秒一千八百秒退避',
+  ]
+  let durableCount = 0
+  for (const text of pool) {
+    const out = await run(definitions, 'memory_remember', { text }, execOf(agent))
     assert.equal(out.ok, true)
+    if (out.action !== 'CANDIDATE') durableCount += 1
+    if (durableCount === 5) break
   }
+  assert.equal(durableCount, 5, '夹具必须凑满 5 条 durable 写入')
   await rejectsWith(run(definitions, 'memory_remember', { text: '第六条写入必须被限次' }, execOf(agent)), TOOL_ERROR.RATE_LIMITED)
   // 读工具不限次：限次只覆盖写路径。
   assert.equal((await run(definitions, 'memory_search', { query: '批量测试' }, execOf(agent))).ok, true)
@@ -388,9 +424,12 @@ test('每回合写限次：失败/候选不占额，成功 5 次后第 6 次 RAT
   const cramped = fakeHost({ config: { tools: { maxWritesPerTurn: { get: () => 2 } } } })
   const tight = cramped.install({ backend })
   await cramped.preStep(agent, 1)
-  await run(tight.definitions, 'memory_remember', { text: '上限二：第一条' }, execOf(agent))
-  await run(tight.definitions, 'memory_remember', { text: '上限二：第二条' }, execOf(agent))
-  await rejectsWith(run(tight.definitions, 'memory_remember', { text: '上限二：第三条应被拒' }, execOf(agent)), TOOL_ERROR.RATE_LIMITED)
+  // 夹具必须是 durable（含"应/必须"），否则候选不占额，第三条不会被限次。
+  const d1 = await run(tight.definitions, 'memory_remember', { text: '数据库应使用 WAL 模式并开启外键约束' }, execOf(agent))
+  const d2 = await run(tight.definitions, 'memory_remember', { text: 'FTS 索引应由触发器保持与 nodes 表同步' }, execOf(agent))
+  assert.notEqual(d1.action, 'CANDIDATE')
+  assert.notEqual(d2.action, 'CANDIDATE')
+  await rejectsWith(run(tight.definitions, 'memory_remember', { text: '规则文件必须存放在本地 git 仓库的 Markdown 里' }, execOf(agent)), TOOL_ERROR.RATE_LIMITED)
 
   // agent/disposed 清槽由独立用例断言（同一实例 1→0），这里不重复造一个空 limiter 冒充验证。
   cramped.disposeAgent(agent)

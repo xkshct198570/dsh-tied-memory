@@ -18,7 +18,7 @@ A local long-term memory layer for DeepSeek Harness: it still remembers you in a
 
 Requirements: DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0` (built-in SQLite). Works out of the box; no extra service, no API key. Install the package named `dsh-tied-memory`. The old name `dsh-whale-memory` collided with an existing plugin by another author, so it was renamed to avoid confusion; it is unrelated to the same-named repo `Nukum1zuMeigu/dsh-whale-memory`.
 
-**Naming map**: npm package `dsh-tied-memory`; plugin/panel id `whale-memory`; data dir `~/.dsh/whale-memory`; API prefix `/whale-memory/api`. The last three are stable identifiers and intentionally do not follow the package name (no data migration, no breaking existing scripts). Current version **0.10.2**, see [CHANGELOG](CHANGELOG.md).
+**Naming map**: npm package `dsh-tied-memory`; plugin/panel id `whale-memory`; data dir `~/.dsh/whale-memory`; API prefix `/whale-memory/api`. The last three are stable identifiers and intentionally do not follow the package name (no data migration, no breaking existing scripts). Current version **0.10.3**, see [CHANGELOG](CHANGELOG.md).
 
 ## 90-second quick start
 

@@ -12,6 +12,6 @@ export { fuseSemantic } from './embed/fuse.js'
 export { SEMANTIC_DUP_COS, pickSemanticCandidate } from './embed/semantic-judge.js'
 export {
   MAX_VECTOR_ATTEMPTS, cosine, currentVectorMeta, deserializeVector, ensureVectorMeta,
-  invalidateVectorsFor, pendingRows, readyRows, resetVectorsForModel, retryFailedVectors, serializeVector, vectorCounts, vectorHealth,
+  duePendingCount, invalidateVectorsFor, pendingRows, readyRows, resetVectorsForModel, retryFailedVectors, serializeVector, vectorCounts, vectorHealth,
   writeVectors, markFailed,
 } from './embed/store.js'

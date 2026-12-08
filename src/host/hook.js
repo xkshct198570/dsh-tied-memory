@@ -326,6 +326,8 @@ export function installHook(ctx, {
   /** sessionId → 最近一步的 stepKey：下一 pre-step / turn-stopping 精确结算该步。 */
   const lastStepKey = new Map()
   let disposed = false
+  /** 采纳回写不可用只记一次（http/hybrid 远端没有该方法时不能每步刷屏）。 */
+  let markUnavailableLogged = false
 
   /** step 键：会话 + turn + step（同一会话并行/重试步不串味）。 */
   const stepKeyOf = (sid, turn, step) => `${String(sid)}\u0000${Number(turn)}\u0000${Number(step)}`
@@ -508,7 +510,18 @@ export function installHook(ctx, {
       const verdict = judgeReply(text, entry.nodes)
       const state = verdict.adopted ? 1 : 2
       log(`[whale-memory] adoption settle recall=${entry.recallId} chars=${text.length} adopted=${verdict.adopted} state=${state}`)
-      const res = backend.markRecallUsed?.(entry.recallId, state)
+      if (typeof backend.markRecallUsed !== 'function') {
+        // http/hybrid 远端协议暂无 used 回写：必须可见，不能静默当作已写（B7 观测链）。
+        if (!markUnavailableLogged) {
+          markUnavailableLogged = true
+          log('[whale-memory] adoption mark unavailable: backend has no markRecallUsed (used stays unknown)')
+        }
+        return
+      }
+      const res = backend.markRecallUsed(entry.recallId, state)
+      if (res && res.ok === false) {
+        log(`[whale-memory] adoption mark failed recall=${entry.recallId} state=${state} code=${res.error || 'unknown'}`)
+      }
       if (verdict.adopted && res && res.ok) {
         log(`[whale-memory] adoption recall=${entry.recallId} cited=${verdict.nodeIds.length} chars=${text.length}`)
       }

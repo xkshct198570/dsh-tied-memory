@@ -6,7 +6,7 @@
  * 落 jobs 表反而会每天多出几百行噪音。它也不写任何记忆数据。
  * 为什么按 60s tick 再比对周期：配置 `warmMinutes` 面板可改，改完不必重挂插件。
  */
-import { embedConfig, embedTexts } from './provider.js'
+import { embedConfig, embedProtocol, embedTexts } from './provider.js'
 import { embedHealth } from './health.js'
 
 /** 最小 tick：只用来判定"是否到周期"，本身几乎零成本。 */
@@ -22,6 +22,11 @@ const WARM_TEXT = 'warm'
 export async function runEmbedWarm({ config, log = () => {}, clock = () => Date.now() } = {}) {
   const cfg = embedConfig(typeof config === 'function' ? config() : config)
   if (!cfg.enabled || !cfg.endpoint || !cfg.model || cfg.warmMinutes <= 0) return { ok: false, skipped: 'disabled' }
+  // 预热只对 Ollama 协议（本机/自建模型）生效：OpenAI 兼容端点常常是云端按量计费，
+  // 不得在用户未确认时每 4 分钟静默发付费请求（铁律 10/22）。
+  let protocol = ''
+  try { protocol = embedProtocol(cfg.endpoint) } catch { return { ok: false, skipped: 'bad_endpoint' } }
+  if (!protocol.startsWith('ollama')) return { ok: false, skipped: 'non_local_protocol' }
   const started = clock()
   try {
     await embedTexts(typeof config === 'function' ? config() : config, [WARM_TEXT], { timeoutMs: cfg.timeoutMs })
@@ -71,6 +76,9 @@ export function installEmbedWarmup({ ctx = null, config, log = () => {}, interva
     if (inFlight || disposed) return
     const cfg = embedConfig(configNow())
     if (!cfg.enabled || !cfg.endpoint || !cfg.model || cfg.warmMinutes <= 0) return
+    let protocol = ''
+    try { protocol = embedProtocol(cfg.endpoint) } catch { return }
+    if (!protocol.startsWith('ollama')) return
     inFlight = true
     try {
       const result = await runEmbedWarm({ config: configNow(), log: () => {} })
@@ -97,6 +105,7 @@ export function installEmbedWarmup({ ctx = null, config, log = () => {}, interva
     if (disposed || inFlight) return
     const cfg = embedConfig(configNow())
     if (!cfg.enabled || cfg.warmMinutes <= 0) return
+    try { if (!embedProtocol(cfg.endpoint || '').startsWith('ollama')) return } catch { return }
     const dueMs = Math.max(1, cfg.warmMinutes) * 60_000
     if (lastWarmAt > 0 && clock() - lastWarmAt < dueMs) return
     void warmOnce()

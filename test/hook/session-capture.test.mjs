@@ -40,7 +40,7 @@ function install(overrides = {}) {
   const triggers = []
   let clock = 1_000_000
   const capture = installSessionCapture(ctx, {
-    config: { wrap: { enabled: true, explicit: true, idle: true, disposed: true, idleMinutes: 10 }, privacy: { redact: true } },
+    config: { wrap: { enabled: true, explicit: true, idle: true, disposed: true, autoCostAck: true, idleMinutes: 10 }, privacy: { redact: true } },
     log: () => {},
     getIdentity: () => ({ ok: true, identity: { userId: 'u1', roleId: '', workspace: '/w' } }),
     onTrigger: async (input) => { triggers.push(input); return { ok: true, runId: triggers.length } },
@@ -217,7 +217,7 @@ test('disposed 无显式意图 → disposed 触发；关闭开关则不触发', 
   assert.equal(triggers.length, 1)
   assert.equal(triggers[0].trigger, 'disposed')
 
-  const off = install({ config: { wrap: { enabled: true, explicit: false, idle: true, disposed: false }, privacy: { redact: true } } })
+  const off = install({ config: { wrap: { enabled: true, explicit: false, idle: true, disposed: false, autoCostAck: true }, privacy: { redact: true } } })
   const s2 = session('s8')
   off.handlers.get('session/event')(s2, ev(1, 'user/message', userMsg('普通讨论')))
   off.handlers.get('session/disposed')(s2)
@@ -309,4 +309,26 @@ test('会话表上限：有材料会话也受 maxSessions 约束，超限前尽�
   assert.ok(st.sessions <= 8, `会话表必须受上限约束，实际 ${st.sessions}`)
   assert.ok(triggers.length >= 1, '淘汰有材料会话前必须尽力入队一次')
   assert.ok(st.evicted.material + st.evicted.openTurn + st.evicted.flushed >= 1, '淘汰必须有可见计数')
+})
+
+test('B10 采集器也认成本确认：idle/disposed 开启但 autoCostAck=false 时不入队', async () => {
+  let clock = 1000
+  const triggers = []
+  const off = install({
+    config: { wrap: { enabled: true, explicit: true, idle: true, disposed: true, autoCostAck: false, idleMinutes: 10 }, privacy: { redact: true } },
+    log: () => {},
+    getIdentity: () => ({ ok: true, identity: { userId: 'u1', roleId: '', workspace: '/w' } }),
+    onTrigger: async (input) => { triggers.push(input); return { ok: true, runId: triggers.length } },
+    canTriggerAuto: () => ({ ok: true }),
+    now: () => clock,
+    idleTickMs: 1000,
+  })
+  const s1 = session('gate-idle')
+  off.handlers.get('session/event')(s1, ev(1, 'user/message', userMsg('记录一个普通偏好：喜欢简洁说明')))
+  clock += 11 * 60 * 1000
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.equal(triggers.length, 0, '未确认成本时 idle 不得入队')
+  off.handlers.get('session/disposed')(s1)
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  assert.equal(triggers.length, 0, '未确认成本时 disposed 不得入队')
 })

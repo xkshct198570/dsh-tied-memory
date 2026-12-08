@@ -170,6 +170,11 @@ export function createMemoryToolDefinitions(deps) {
         c.rejectWrite(exec, String(res?.error || 'write_rejected'))
         throw writeFailure(res)
       }
+      // B12：影子候选不是"成功写入"——不占额度、只计 rejected；候选本身仍按 ok 返回给模型。
+      if (res.candidate === true || String(res.action || '').toUpperCase() === 'CANDIDATE') {
+        c.rejectWrite(exec, 'candidate')
+        return { ok: true, action: String(res.action || 'CANDIDATE'), id: null, reason: String(res.reason || '') }
+      }
       c.commitWrite(exec)
       return {
         ok: true,

@@ -54,7 +54,8 @@ export const queryApi = {
     const ftsRows = (() => { try { return one('SELECT count(*) AS n FROM nodes_fts_docsize') } catch { return null } })()
     const ftsBiRows = (() => { try { return one('SELECT count(*) AS n FROM nodes_fts_bi_docsize') } catch { return null } })()
     const jobRow = (state) => one(`SELECT count(*) AS n FROM jobs WHERE state='${state}'`)
-    const lastFailed = (() => { try { return db.prepare("SELECT last_error FROM jobs WHERE state='failed' AND last_error IS NOT NULL ORDER BY updated_at DESC LIMIT 1").get()?.last_error || null } catch { return null } })()
+    // 最近失败：failed 与「退避重排中的 queued」都要算——后者保留 last_error，正是失败可见窗口。
+    const lastFailed = (() => { try { return db.prepare("SELECT last_error FROM jobs WHERE state IN ('failed','queued') AND last_error IS NOT NULL ORDER BY updated_at DESC LIMIT 1").get()?.last_error || null } catch { return null } })()
     // 最近失败明细：面板「最近失败」卡片直接渲染，省得再开一个接口。
     const recentFailures = (() => {
       try {
