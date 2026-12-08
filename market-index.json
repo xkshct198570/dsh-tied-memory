@@ -44,7 +44,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/xkshct198570/dsh-tied-memory.git",
-            "commit": "b28425f"
+            "commit": "43d29f0"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.5 <0.3.0-0"
