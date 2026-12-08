@@ -44,7 +44,7 @@ export async function runVectorBackfill({ store, config = {}, log = () => {}, ma
   for (let i = 0; i < batches; i += 1) {
     const taken = store.withDb((db) => {
       ensureVectorMeta(db)
-      return { rows: pendingRows(db, { limit: cfg.batch }), meta: currentVectorMeta(db) }
+      return { rows: pendingRows(db, { limit: cfg.batch, now: Date.now() / 1000 }), meta: currentVectorMeta(db) }
     })
     if (!taken.rows.length) break
 
@@ -63,8 +63,13 @@ export async function runVectorBackfill({ store, config = {}, log = () => {}, ma
     } catch (err) {
       store.withDb((db) => markFailed(db, taken.rows.map((r) => r.id)))
       failed += taken.rows.length
-      log(`[whale-memory] vector backfill batch failed: ${err?.code || err?.message || err}`)
-      return { scanned, embedded, failed, reset, remaining: remainingPending(store), error: String(err?.code || 'embed_failed') }
+      const code = String(err?.code || 'embed_failed')
+      log(`[whale-memory] vector backfill batch failed: ${code}`)
+      // B5：整批失败且仍有可重试行时**抛出**，让 keeper 走 failed/退避（stats「最近失败」可见）；
+      // 只有本批节点全部到上限、再无 pending 时才算"这条 job 已无事可做"。
+      const remaining = remainingPending(store)
+      if (remaining > 0) throw vectorJobError(code, { scanned, embedded, failed, reset, remaining })
+      return { scanned, embedded, failed, reset, remaining, error: code }
     }
 
     // 维度变化（模型名没变但输出维度变了）：清 meta 重算，不在旧维度上写脏数据。
@@ -86,7 +91,9 @@ export async function runVectorBackfill({ store, config = {}, log = () => {}, ma
       store.withDb((db) => markFailed(db, taken.rows.map((r) => r.id)))
       failed += taken.rows.length
       log(`[whale-memory] vector write failed: ${err?.message || err}`)
-      return { scanned, embedded, failed, reset, remaining: remainingPending(store), error: 'vector_write_failed' }
+      const remaining = remainingPending(store)
+      if (remaining > 0) throw vectorJobError('vector_write_failed', { scanned, embedded, failed, reset, remaining })
+      return { scanned, embedded, failed, reset, remaining, error: 'vector_write_failed' }
     }
     embedded += written.written
     // 本批有节点被并发删除时 written < rows.length：少写不算失败，下一轮不会重取。
@@ -121,6 +128,19 @@ export function maybeEnqueueBackfill(keeper, { store, config = {}, log = () => {
     log(`[whale-memory] vector enqueue skipped: ${err?.message || err}`)
     return false
   }
+}
+
+/**
+ * 可判定失败：带 code 与本次批处理统计，keeper 的 last_error/stats 能直接显示原因。
+ * @param {string} code
+ * @param {{ scanned:number, embedded:number, failed:number, reset:number, remaining:number }} stats
+ * @returns {Error & { code:string, stats:object }}
+ */
+function vectorJobError(code, stats) {
+  const err = new Error(`vector_job_failed:${code}`)
+  err.code = code
+  err.stats = stats
+  return err
 }
 
 /**

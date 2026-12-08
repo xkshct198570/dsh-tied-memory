@@ -22,6 +22,7 @@ import { resolveDbDir } from './src/core/db.js'
 import { installSessionCapture } from './src/host/session-capture.js'
 import { installSessionWrap } from './src/host/session-wrap.js'
 import { installOutboxWatchdog } from './src/core/hybrid.js'
+import { installEmbedWarmup, installVectorCatchup } from './src/core/embed.js'
 import { defaultRuleRoot, listRules } from './src/core/rule-store.js'
 // 命名空间导入：仓库锁/事务恢复按 R8 契约在 task-1 落地，插件必须在已落地/未落地两种
 // 安装状态下都能加载（命名导入缺失会在 ESM link 阶段直接抛，插件起不来）。
@@ -307,6 +308,13 @@ export function apply(ctx, config) {
   // 租约要在 backend 首次开库前落锁：这里给出与 openDb 同源的绝对目录，
   // 否则 live 会走 no_dir 的「单进程假设」（双开时锁不生效）。
   const keeper = installKeeper(ctx, { store: backendProxy, config, log, dataDir: resolveDbDir(config?.dataDir) })
+  // 语义回填短周期（B2）+ 模型驻留预热（B1）：两者都只在 embed.enabled 时真正做事。
+  // 生命周期进 ctx.effect，插件卸载/宿主关闭时收掉定时器。
+  ctx.effect(() => {
+    const catchup = installVectorCatchup({ ctx: null, keeper, store: backendProxy, config, log })
+    const warm = installEmbedWarmup({ ctx: null, config, log })
+    return () => { catchup.dispose(); warm.dispose() }
+  }, 'whale-memory: embed background')
   // write job 的唯一消费者是写队列（构造/重试都在 writer 内）；keeper 只做启动补偿：
   // 进程重启后遗留的 queued 写 job 要被续跑，不能等下一次用户写入才处理。
   ctx.effect(() => {

@@ -79,6 +79,9 @@ export const Config = z.object({
     // 后台两路需用户在设置里显式打开；首启卡与组说明都写明这一点。
     idle: z.boolean().default(false).volatile(),
     disposed: z.boolean().default(false).volatile(),
+    // 后台自动收尾的成本确认（B10）：idle/disposed 只有在该项为 true 时才真正触发。
+    // 为什么要独立一项而不是“记得关”：升级/迁移/手改配置都不能让后台静默花模型 token。
+    autoCostAck: z.boolean().default(false).volatile(),
     idleMinutes: z.natural().min(5).max(1440).default(10),
     maxItems: z.natural().min(1).max(32).default(8).volatile(),
     // 普通记忆自动入库（S1）：auto=价值闸放行的 durable 直接落 active；review=全部影子候选（0.7.3 回退）。
@@ -92,9 +95,9 @@ export const Config = z.object({
     spoolTtlHours: z.natural().min(1).max(720).default(24),
     // 终态 run/报告的保留天数；0=永久。queued/running 永不删。
     retentionDays: z.natural().min(0).max(3650).default(180),
-    maxRunsPerDay: z.natural().min(1).max(96).default(6),
+    maxRunsPerDay: z.natural().min(1).max(96).default(4),
     // S1b：点击即排队的全局上限（同会话恒 ≤1）；进程内存队列，重启清空。
-    maxQueued: z.natural().min(1).max(32).default(8),
+    maxQueued: z.natural().min(1).max(32).default(4),
     report: z.boolean().default(true).volatile(),
     // 收尾模型可与对话模型分离：推理档模型会把预算烧在思考上（真机 textLen=0/2526、reasoning=9k+），
     // 建议收尾走非推理/低成本模型；空=沿用当前会话选择。
@@ -122,8 +125,14 @@ export const Config = z.object({
     endpoint: z.string().default(''),
     model: z.string().default(''),
     batch: z.natural().min(1).max(128).default(16),
-    timeoutMs: z.natural().min(200).max(60000).default(2000),
-    queryTimeoutMs: z.natural().min(100).max(60000).default(800).volatile(),
+    // 回填/预热单请求预算：bge-m3 冷启实测 3.2–10.9s，2000ms 必失败（0.10.2 把 live patch 落成默认）。
+    timeoutMs: z.natural().min(200).max(60000).default(15000),
+    // 查询预算：对齐冷启下沿（2500ms）；模型驻留正常时实际 14–77ms。
+    queryTimeoutMs: z.natural().min(100).max(60000).default(2500).volatile(),
+    // Ollama keep_alive：让模型在空闲期保持驻留（空串=不发送；OpenAI 兼容端点忽略）。
+    keepAlive: z.string().default('30m').volatile(),
+    // 预热周期（分钟）：0=关；只对本地 embedding 生效（零 API 费）。
+    warmMinutes: z.natural().min(0).max(60).default(4).volatile(),
     minCos: z.number().min(0).max(1).default(0.55).volatile(),
     backfillBatches: z.natural().min(1).max(64).default(64),
   }).default({}),

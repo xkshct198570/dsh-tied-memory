@@ -40,7 +40,7 @@ export class EmbedError extends Error {
 /**
  * 从插件的 config 读出 embed 运行参数（schemastery Ref 必须先 value()）。
  * @param {object|null|undefined} config
- * @returns {{ enabled:boolean, endpoint:string, model:string, batch:number, timeoutMs:number, queryTimeoutMs:number, minCos:number }}
+ * @returns {{ enabled:boolean, endpoint:string, model:string, batch:number, timeoutMs:number, queryTimeoutMs:number, keepAlive:string, warmMinutes:number, minCos:number }}
  */
 export function embedConfig(config) {
   const embed = value(config?.embed) || {}
@@ -53,8 +53,12 @@ export function embedConfig(config) {
     endpoint: String(value(embed.endpoint) || '').trim(),
     model: String(value(embed.model) || '').trim(),
     batch: clampInt(embed.batch, 16, 1, 128),
-    timeoutMs: clampInt(embed.timeoutMs, 2000, 200, 60000),
-    queryTimeoutMs: clampInt(embed.queryTimeoutMs, 800, 100, 60000),
+    timeoutMs: clampInt(embed.timeoutMs, 15000, 200, 60000),
+    queryTimeoutMs: clampInt(embed.queryTimeoutMs, 2500, 100, 60000),
+    // 模型驻留：Ollama keep_alive（"30m"/"-1"/0）；空串=不发送（OpenAI 兼容端点也不会发）。
+    keepAlive: String(value(embed.keepAlive) ?? '').trim().slice(0, 16),
+    // 预热周期（分钟）：0=不预热；只对本地 embedding 生效（零 API 费）。
+    warmMinutes: clampInt(embed.warmMinutes, 4, 0, 60),
     minCos: (() => {
       const n = Number(value(embed.minCos))
       return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.55
@@ -122,11 +126,11 @@ async function requestChunk(protocol, cfg, chunk, callerSignal, timeoutMs) {
   try {
     if (protocol === 'ollama-embeddings') {
       // 旧 Ollama 接口一次一条：并行按 batch 发，仍是有限并发。
-      const results = await Promise.all(chunk.map((prompt) => postJson(cfg.endpoint, { model: cfg.model, prompt }, signal)))
+      const results = await Promise.all(chunk.map((prompt) => postJson(cfg.endpoint, withKeepAlive({ model: cfg.model, prompt }, cfg.keepAlive), signal)))
       return results.map((body, idx) => parseOllamaSingle(body, idx))
     }
     if (protocol === 'ollama-embed') {
-      const body = await postJson(cfg.endpoint, { model: cfg.model, input: chunk }, signal)
+      const body = await postJson(cfg.endpoint, withKeepAlive({ model: cfg.model, input: chunk }, cfg.keepAlive), signal)
       return parseBatch(body?.embeddings, chunk.length, 'embeddings')
     }
     const body = await postJson(cfg.endpoint, { model: cfg.model, input: chunk }, signal)
@@ -139,6 +143,28 @@ async function requestChunk(protocol, cfg, chunk, callerSignal, timeoutMs) {
   } finally {
     clearTimeout(timer)
   }
+}
+
+/**
+ * Ollama 协议附 `keep_alive`：模型卸载后下一次查询要付 3.2–10.9s 冷启，必然超预算。
+ * 只对 Ollama 协议发送；OpenAI 兼容端点不认这个字段，不塞未知键。
+ * @param {object} payload
+ * @param {string} keepAlive
+ * @returns {object}
+ */
+function withKeepAlive(payload, keepAlive) {
+  return keepAlive ? { ...payload, keep_alive: keepAlive } : payload
+}
+
+/**
+ * 召回总预算的语义一路下限（毫秒）：hook 用它保证「查询超时」不会被更小的 aborted 预算提前掐死。
+ * 未开启返回 0；唯一来源仍是 embed 配置。
+ * @param {object|null|undefined} config
+ * @returns {number}
+ */
+export function semanticBudgetMs(config) {
+  const cfg = embedConfig(config)
+  return cfg.enabled && cfg.endpoint && cfg.model ? cfg.queryTimeoutMs : 0
 }
 
 /**
