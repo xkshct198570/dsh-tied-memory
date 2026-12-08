@@ -16,7 +16,10 @@ export async function prefetchQueryVector(config, query, { signal, log = () => {
   const text = String(query ?? '')
   if (!text) return null
   try {
-    const { vectors } = await embedTexts(cfg, [text], { signal, timeoutMs: cfg.queryTimeoutMs })
+    // 传**插件 config** 而不是已解算的 cfg：embedTexts 内部还会 embedConfig(config)，
+    // 传扁平 cfg 会被二次解算成 `embed.enabled=undefined` → 恒抛 embed_disabled（2026-12-08 真机）。
+    // 查询超时仍用 queryTimeoutMs 覆盖（provider 的 timeoutMs 参数优先于 cfg.timeoutMs）。
+    const { vectors } = await embedTexts(config, [text], { signal, timeoutMs: cfg.queryTimeoutMs })
     if (!vectors[0]) return null
     return { vector: vectors[0], minCos: cfg.minCos }
   } catch (err) {

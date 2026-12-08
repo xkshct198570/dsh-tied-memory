@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.2 — 未发布（语义召回 hotfix，2026-12-08）
+
+- **修复语义一路恒死**：`prefetchQueryVector` 把自己的扁平 `cfg` 再喂给 `embedTexts`，被二次 `embedConfig()` 解算成
+  `embed.enabled=undefined` → 每次召回都抛 `embed_disabled`、只走 FTS（真机日志实锤）。改为传插件 `config`，
+  查询超时仍用 `queryTimeoutMs` 覆盖。回归：`test/unit/embed-query.test.mjs`（旧代码必红）。
+- **回填超时放宽**：`embed.timeoutMs` schema 默认 2000ms 低于 bge-m3 冷启（实测 10.9s），keeper 每批都 `embed_timeout`；
+  live profile patch 显式设 15000ms（查询侧仍是 800ms fail-open）。发布前需把该值落进 schema 默认。
+
 ## 0.10.1 — 2026-12-06（命名对照守卫与契约）
 
 - **包名说明**：原包名 `dsh-whale-memory` 与另一作者的既有同名插件重名，为避免混淆改为 `dsh-tied-memory`；插件 id `whale-memory`、数据目录 `~/.dsh/whale-memory`、API 前缀 `/whale-memory/api` 保持不变（不搬库、不破坏既有脚本）。
