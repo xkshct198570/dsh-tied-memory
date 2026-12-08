@@ -10,7 +10,7 @@ import { relationStats } from '../relations.js'
 import { computeMetrics } from '../metrics.js'
 import { memoryPressure } from '../../shared/memory-guard.js'
 import { bool } from '../../shared/config-values.js'
-import { prefetchQueryVector, vectorHealth } from '../embed.js'
+import { embedHealth, prefetchQueryVector, vectorHealth } from '../embed.js'
 import { NODE_EXPORT_FIELDS, identityFilter, whereOf } from './base.js'
 import { LAYERS } from '../../shared/layers.js'
 
@@ -73,7 +73,21 @@ export const queryApi = {
       now: Date.now() / 1000, dbFile: this.dbPath, embedEnabled: bool(liveConfig?.embed?.enabled, false),
     })
     // 语义回填健康位：只在 embed 显式开启时统计；关闭时不扫全表（与 metrics 同口径）。
-    const vector = vectorHealth(db, bool(liveConfig?.embed?.enabled, false))
+    const vectorBase = vectorHealth(db, bool(liveConfig?.embed?.enabled, false))
+    const vector = vectorBase ? { ...vectorBase, semantic: embedHealth.snapshot() } : null
+    // 采纳三态（B7）：今日 injected 里 0=未知 / 1=已采纳 / 2=已判定未采纳；unknown 不进采纳分母。
+    const adoption = (() => {
+      try {
+        const row = db.prepare(`SELECT
+          sum(CASE WHEN used = 0 THEN 1 ELSE 0 END) AS unknown,
+          sum(CASE WHEN used = 1 THEN 1 ELSE 0 END) AS adopted,
+          sum(CASE WHEN used = 2 THEN 1 ELSE 0 END) AS unused
+          FROM recalls WHERE ts >= ? AND injected = 1`).get(dayStart) || {}
+        return {
+          unknown: Number(row.unknown || 0), adopted: Number(row.adopted || 0), unused: Number(row.unused || 0),
+        }
+      } catch { return { unknown: null, adopted: null, unused: null } }
+    })()
     return {
       totals: {
         nodes_total: nodesTotal,
@@ -92,6 +106,7 @@ export const queryApi = {
           running: jobRow('running'), queued: jobRow('queued'), failed: jobRow('failed'),
           last_error: lastFailed, recent_failures: recentFailures,
         },
+        adoption,
         pressure: memoryPressure(),
         fts_errors: ftsStats.errors,
         fts_last_error: ftsStats.last_error || null,
@@ -292,14 +307,16 @@ export const queryApi = {
    * 失败 fail-open：观测信号不能反向影响正常回复链路。
    *
    * @param {number} recallId `recall()` 返回的审计行 id
-   * @param {boolean} [used]
+   * @param {1|2|boolean} [state] 1/true=已采纳；2/false=已判定未采纳；0=未知（保留，不写）
    * @returns {{ ok: boolean, updated: number }}
    */
-  markRecallUsed(recallId, used = true) {
+  markRecallUsed(recallId, state = 1) {
     const id = Number(recallId)
     if (!Number.isInteger(id) || id <= 0) return { ok: false, updated: 0 }
+    const next = state === true ? 1 : state === false ? 2 : Number(state)
+    if (![0, 1, 2].includes(next)) return { ok: false, updated: 0, error: 'invalid_used_state' }
     try {
-      const info = this._db().prepare('UPDATE recalls SET used=? WHERE id=?').run(used ? 1 : 0, id)
+      const info = this._db().prepare('UPDATE recalls SET used=? WHERE id=?').run(next, id)
       return { ok: true, updated: Number(info.changes) || 0 }
     } catch (err) {
       this.log(`[whale-memory] markRecallUsed fail-open: ${err?.message || err}`)
@@ -485,7 +502,8 @@ export const queryApi = {
       extra.push(["hit_ids IN ('[]','')", []])
       extra.push(["source <> 'intent0'", []])
     }
-    else if (opts?.filter === 'unused') extra.push(['injected = 1 AND used = 0', []])
+    // used 三态（B7）：2=已判定未采纳；0=未知（无回复证据），不能算进"未采纳"榜。
+    else if (opts?.filter === 'unused') extra.push(['injected = 1 AND used = 2', []])
     const where = whereOf(opts?.identity, extra)
     const sql = `SELECT id,ts,trace_id,query,hit_ids,chars,injected,used,elapsed_ms,source
       FROM recalls${where.sql} ORDER BY ts DESC, id DESC LIMIT ?`

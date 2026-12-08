@@ -86,7 +86,7 @@ function seed() {
   db.prepare('INSERT INTO edges (from_id,to_id,etype,source,conf,weight,created_at) VALUES (?,?,?,?,?,?,?)')
     .run('n1', 'n2', 'similar', 'tag', 0.5, 0.6, NOW)
 
-  insertRecall(db, { ts: dayStart(0) + 60, query: '规则一', hitIds: ['n1'], chars: 10, injected: 1 })
+  insertRecall(db, { ts: dayStart(0) + 60, query: '规则一', hitIds: ['n1'], chars: 10, injected: 1, used: 1 })
   insertRecall(db, { ts: dayStart(0) + 120, query: '零命中一', hitIds: [], chars: 0, injected: 0 })
   insertRecall(db, { ts: dayStart(0) + 180, query: '规则二', hitIds: ['n2'], chars: 20, injected: 1, used: 1 })
   insertRecall(db, { ts: dayStart(0) + 240, query: '命中未注入', hitIds: ['n3'], chars: 0, injected: 0 })
@@ -136,9 +136,10 @@ test('十一项指标：手算值 + targets 契约 + 7 日 series 今天为最�
 
     // 零注入率：hit_ids='[]' 的召回 2 / 全部召回 5 = 0.4（窗口外那次不进分母）。
     assert.equal(m.values.zero_injection_rate, 0.4)
-    // 采纳率：used=1 且 injected=1 的 1 / injected=1 的 2 = 0.5；空转率 = 1 - 0.5。
-    assert.equal(m.values.adoption_rate, 0.5)
-    assert.equal(m.values.idle_rate, 0.5)
+    // B7：采纳率分母只算已判定（used 1/2）。本夹具 1 已采纳 + 1 未知（used=0）
+    // → 1/1 = 1.0；若把未知算进分母会得 0.5（旧口径），故这条断言锁住"unknown 不进分母"。
+    assert.equal(m.values.adoption_rate, 1)
+    assert.equal(m.values.idle_rate, 0)
     // 注入字数均值：(10 + 20) / 2 = 15（injected=0 的 chars=0 不进分母）。
     assert.equal(m.values.inject_chars_avg, 15)
     // 作业成功率：done 3 / (3+1) = 0.75（queued 与窗口外 done 都不计）。
@@ -165,10 +166,11 @@ test('十一项指标：手算值 + targets 契约 + 7 日 series 今天为最�
     assert.equal(m.series[0].day, dayKey(-6))
     assert.equal(m.series.at(-1).day, DAY)
     assert.deepEqual(m.series.at(-1), {
-      day: DAY, recalls: 4, withHits: 3, injected: 2, adopted: 1, zeroHit: 1, avgChars: 15,
+      // 两条 injected 都是已判定：规则一 used=1、规则二 used=1 → adopted/settled 均 2。
+      day: DAY, recalls: 4, withHits: 3, injected: 2, adopted: 2, settled: 2, zeroHit: 1, avgChars: 15,
     })
     assert.deepEqual(m.series.at(-2), {
-      day: dayKey(-1), recalls: 1, withHits: 0, injected: 0, adopted: 0, zeroHit: 1, avgChars: null,
+      day: dayKey(-1), recalls: 1, withHits: 0, injected: 0, adopted: 0, settled: 0, zeroHit: 1, avgChars: null,
     })
     // 7 日合计 5 次（8 天前那次被窗口裁掉）。
     assert.equal(m.series.reduce((sum, item) => sum + item.recalls, 0), 5)
@@ -312,7 +314,7 @@ test('stats：metrics/series/recent_failures 与既有 totals/health 键并存',
     assert.equal(st.series.length, 7)
     assert.equal(st.series.at(-1).day, today)
     assert.deepEqual(Object.keys(st.series[0]).sort(),
-      ['adopted', 'avgChars', 'day', 'injected', 'recalls', 'withHits', 'zeroHit'])
+      ['adopted', 'avgChars', 'day', 'injected', 'recalls', 'settled', 'withHits', 'zeroHit'])
     assert.equal('vector_pending' in st.health, false, '语义召回封存后 /stats 不再全表扫 vector_state')
     assert.equal(st.metrics.values.pending_age_max_min, 0)
     assert.equal(st.metrics.values.fts_aligned, true)

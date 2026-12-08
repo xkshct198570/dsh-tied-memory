@@ -85,7 +85,13 @@ export async function handleRecallSearch({
       const idn = requestIdentity(identityParams(params))
       if (!idn.ok) return sendJson(res, 400, { ok: false, error: idn.error })
       const data = await backend.recalls(limit, { source, since, filter, identity: idn.identity })
-      return sendJson(res, 200, { ok: true, items: data.items || [] })
+      // B6：显式回传本次过滤所用分区，空列表时面板能说清"是没记录还是没带 workspace"。
+      return sendJson(res, 200, {
+        ok: true,
+        items: data.items || [],
+        identity: idn.identity,
+        scope: idn.identity.workspace ? 'partition' : 'shared',
+      })
     }
 
 

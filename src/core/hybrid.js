@@ -73,6 +73,10 @@ export class HybridBackend {
     /** 上一次 recall 的来源：'http' | 'local'（采纳回写要回到同一侧）。 */
     this._lastRecall = 'local'
     this._recovered = false
+    /** outbox 最近一次显式失败（B8）：last_outbox_error/at/last_ok_at，stats 与日志共用。 */
+    this.outboxLastError = null
+    this.outboxLastErrorAt = null
+    this.outboxLastOkAt = null
     try { this._recoverRunning() } catch (err) { this.log(`[whale-memory] outbox recover deferred: ${err?.message || err}`) }
   }
 
@@ -141,7 +145,10 @@ export class HybridBackend {
     this._recovered = true
   }
 
-  /** outbox 计数（面板/stats 共用；表缺失也返回 0，不阻断统计）。 */
+  /**
+   * outbox 计数（面板/stats 共用）。
+   * 读失败**不得返回 0**（B8：0 会让面板显示"一切正常"）；返回全 null + error，由 UI 显式标红。
+   */
   _outboxStats() {
     try {
       const db = this._db()
@@ -149,8 +156,8 @@ export class HybridBackend {
       const oldest = db.prepare("SELECT min(created_at) AS t FROM sync_outbox WHERE state IN ('queued','running')").get()?.t
       const age = oldest === null || oldest === undefined ? 0 : Math.max(0, Math.floor(nowSec() - Number(oldest)))
       return { queued: count('queued'), running: count('running'), failed: count('failed'), oldestAgeSec: age }
-    } catch {
-      return { queued: 0, running: 0, failed: 0, oldestAgeSec: 0 }
+    } catch (err) {
+      return { queued: null, running: null, failed: null, oldestAgeSec: null, error: String(err?.message || err).slice(0, 160) }
     }
   }
 
@@ -166,6 +173,10 @@ export class HybridBackend {
       protocol_expected: protocol.expected,
       protocol_mismatch: protocol.mismatch,
       protocol_checked_at: protocol.checked_at,
+      // B8：outbox 显式失败可见（flush ok:false / http 未配置时不再是"什么都没发生"）。
+      last_outbox_error: this.outboxLastError,
+      last_outbox_error_at: this.outboxLastErrorAt,
+      last_outbox_ok_at: this.outboxLastOkAt,
     }
   }
 
@@ -385,17 +396,41 @@ export class HybridBackend {
    *   conflict: number, failed: number, errors: Array<{id:number,node_id:string,error:string}>,
    *   error?: string }>}
    */
+  /**
+   * 记一次 outbox flush 结果（B8）：ok:false 也留证据；成功只刷新 last_ok_at，不清历史错误。
+   * @param {{ ok: boolean, error?: string }} out
+   */
+  _noteOutboxResult(out) {
+    const at = nowSec()
+    if (out?.ok) {
+      this.outboxLastOkAt = at
+      return
+    }
+    this.outboxLastError = String(out?.error || 'outbox_flush_failed').slice(0, 160)
+    this.outboxLastErrorAt = at
+  }
+
   async flushOutbox({ limit = DEFAULT_FLUSH_LIMIT } = {}) {
     /** @type {{ok:boolean,claimed:number,done:number,retry:number,conflict:number,failed:number,errors:Array<{id:number,node_id:string,error:string}>,error?:string}} */
     const out = { ok: true, claimed: 0, done: 0, retry: 0, conflict: 0, failed: 0, errors: [] }
-    if (this.closed) return { ...out, ok: false, error: 'backend_disposed' }
-    if (!this._httpReady()) return { ...out, ok: false, error: 'http_not_configured' }
+    if (this.closed) {
+      const failed = { ...out, ok: false, error: 'backend_disposed' }
+      this._noteOutboxResult(failed)
+      return failed
+    }
+    if (!this._httpReady()) {
+      const failed = { ...out, ok: false, error: 'http_not_configured' }
+      this._noteOutboxResult(failed)
+      return failed
+    }
     let rows
     try {
       this._recoverRunning()
       rows = this._claim(limit)
     } catch (err) {
-      return { ...out, ok: false, error: 'outbox_unavailable', errors: [{ id: 0, node_id: '', error: String(err?.message || err) }] }
+      const failed = { ...out, ok: false, error: 'outbox_unavailable', errors: [{ id: 0, node_id: '', error: String(err?.message || err) }] }
+      this._noteOutboxResult(failed)
+      return failed
     }
     out.claimed = rows.length
     for (const row of rows) {
@@ -437,6 +472,7 @@ export class HybridBackend {
         out.errors.push({ id: Number(row.id), node_id: String(row.node_id || ''), error: String(err?.message || err) })
       }
     }
+    this._noteOutboxResult(out)
     return out
   }
 
@@ -500,11 +536,25 @@ export function installOutboxWatchdog({ backend, config, ctx, log = () => {}, in
     ? Number(intervalMs)
     : OUTBOX_WATCHDOG_INTERVAL_MS
   let timer = null
+  let lastOutboxLogAt = 0
+  let lastOutboxLogCode = ''
   const tick = () => {
     Promise.resolve()
       .then(() => backend.flushOutbox({ limit: DEFAULT_FLUSH_LIMIT }))
       .then((res) => {
-        if (res && Number(res.claimed) > 0) {
+        if (!res) return
+        if (res.ok === false) {
+          // B8：claim=0 时失败也必须可见；同错误 10 分钟最多一条，错误变化立即记。
+          const code = String(res.error || 'outbox_flush_failed')
+          const at = Date.now()
+          if (code !== lastOutboxLogCode || at - lastOutboxLogAt >= LOG_THROTTLE_MS) {
+            lastOutboxLogCode = code
+            lastOutboxLogAt = at
+            safeLog(`[whale-memory] outbox flush failed: ${code} claimed=${res.claimed ?? '-'} errors=${Array.isArray(res.errors) ? res.errors.length : 0}`)
+          }
+          return
+        }
+        if (Number(res.claimed) > 0) {
           safeLog(`[whale-memory] outbox flush claimed=${res.claimed} done=${res.done} retry=${res.retry} conflict=${res.conflict} failed=${res.failed}`)
         }
       })

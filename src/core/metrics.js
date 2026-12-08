@@ -2,7 +2,7 @@
  * 观测指标（架构书 §9.1）：十一项口径 + 7 日 series 的唯一真源。
  *
  * 为什么集中在一处：面板 KPI、日报、以后可能的告警必须读同一份口径。分母定义
- * （零注入率用「无命中召回」、采纳率分母只算 injected=1）一旦各写各的，
+ * （零注入率用「无命中召回」、采纳率分母只算已判定 used∈{1,2}）一旦各写各的，
  * 历史曲线就不可比，复盘也说不清是行为变了还是统计变了。
  *
  * 为什么纯函数（只读 db、不写库）：stats() 每次面板刷新都会调用，只读接口
@@ -60,6 +60,7 @@ const SERIES_SQL = `SELECT count(*) AS recalls,
   sum(CASE WHEN hit_ids NOT IN ('[]','') THEN 1 ELSE 0 END) AS withHits,
   sum(CASE WHEN injected = 1 THEN 1 ELSE 0 END) AS injected,
   sum(CASE WHEN injected = 1 AND used = 1 THEN 1 ELSE 0 END) AS adopted,
+  sum(CASE WHEN injected = 1 AND used IN (1,2) THEN 1 ELSE 0 END) AS settled,
   sum(CASE WHEN hit_ids IN ('[]','') THEN 1 ELSE 0 END) AS zeroHit,
   avg(CASE WHEN injected = 1 THEN chars END) AS avgChars
   FROM recalls WHERE ts >= ? AND ts < ? AND source <> 'intent0'`
@@ -119,6 +120,7 @@ function buildSeries(db, parts) {
       withHits: Number(row.withHits || 0),
       injected: Number(row.injected || 0),
       adopted: Number(row.adopted || 0),
+      settled: Number(row.settled || 0),
       zeroHit: Number(row.zeroHit || 0),
       avgChars: Number.isFinite(avgChars) ? avgChars : null,
     })
@@ -215,8 +217,9 @@ export function computeMetrics(db, { day, now = Date.now() / 1000, dbFile = '', 
     recalls: acc.recalls + item.recalls,
     injected: acc.injected + item.injected,
     adopted: acc.adopted + item.adopted,
+    settled: acc.settled + item.settled,
     zeroHit: acc.zeroHit + item.zeroHit,
-  }), { recalls: 0, injected: 0, adopted: 0, zeroHit: 0 })
+  }), { recalls: 0, injected: 0, adopted: 0, settled: 0, zeroHit: 0 })
 
   const charsRow = db.prepare(
     'SELECT avg(chars) AS v FROM recalls WHERE ts >= ? AND ts < ? AND injected = 1',
@@ -248,7 +251,8 @@ export function computeMetrics(db, { day, now = Date.now() / 1000, dbFile = '', 
     ? Math.max(0, Math.round(((nowSec - oldestPending) * 10) / 60) / 10)
     : 0
 
-  const adoption = totals.injected > 0 ? totals.adopted / totals.injected : null
+  // 采纳率分母只算「已判定」的注入（used 1/2）：used=0 是"没有回复证据"的未知，不能当未采纳。
+  const adoption = totals.settled > 0 ? totals.adopted / totals.settled : null
 
   const values = {
     precision_at_3: latestEvalMetric(db, EVAL_METRICS[0]),

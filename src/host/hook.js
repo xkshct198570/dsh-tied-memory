@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { isDelegatedHeader, sessionIdentityOf } from './identity.js'
 import { bool, num, value } from '../shared/config-values.js'
 import { judgeReply } from '../core/adoption.js'
+import { semanticBudgetMs } from '../core/embed.js'
 import { listRules } from '../core/rule-store.js'
 import { isRuleStatement } from '../core/rules.js'
 import { agentsNeedsRepair, agentsPathOf, fileHasMarkers, renderAgentsDigest } from '../core/rule-render.js'
@@ -320,9 +321,24 @@ export function installHook(ctx, {
    */
   const pending = new Map()
   const replyBuf = new Map()
+  /** attemptId → stepKey：assistant-stream 的 chunk 帧不带 turn/step，只能由带它们的 start 帧建立映射。 */
+  const attemptStep = new Map()
+  /** sessionId → 最近一步的 stepKey：下一 pre-step / turn-stopping 精确结算该步。 */
+  const lastStepKey = new Map()
   let disposed = false
 
-  const timeoutMs = num(config?.recall?.timeoutMs, 2000)
+  /** step 键：会话 + turn + step（同一会话并行/重试步不串味）。 */
+  const stepKeyOf = (sid, turn, step) => `${String(sid)}\u0000${Number(turn)}\u0000${Number(step)}`
+  const keyOfSession = (key) => String(key).split('\u0000')[0]
+  /**
+   * 召回总预算：FTS 用 recall.timeoutMs；语义一路的查询预算不能再被更小的 abort 提前掐死。
+   * 唯一来源仍是 embed 配置（queryTimeoutMs），这里只做 max + 300ms 余量。
+   */
+  const recallTimeoutMs = () => {
+    const base = num(config?.recall?.timeoutMs, 2000)
+    const semantic = semanticBudgetMs(config)
+    return Math.max(base, semantic > 0 ? semantic + 300 : 0)
+  }
   /**
    * 注入层级（volatile 数组 ⇒ Ref，必须每次现取）：undefined 表示"配置里没有这一项"，
    * 交给 backend 不过滤（旧调用方兼容）；数组就原样下传（空数组=不注入）。
@@ -468,28 +484,57 @@ export function installHook(ctx, {
     return { ...meta, text: built.text, cached: false }
   }
 
-  /** 结算一次待判定注入：有引用证据才回写 used，无证据保持 0（未采纳）。 */
-  const settle = (sid) => {
-    const key = String(sid)
+  /**
+   * 结算一步的待判定注入（B7 三态）：
+   * - 有文本且引用证据成立 → used=1（已采纳）；
+   * - 有文本但无引用 → used=2（已判定未采纳，进分母）；
+   * - 无文本（工具步/空回复）→ 保持 used=0（未知，不进分母，单独计数）。
+   * 绝不把"没判出来"写成"未采纳"。
+   * @param {string} stepKey
+   */
+  const settleStep = (stepKey) => {
+    const key = String(stepKey || '')
+    if (!key) return
     const entry = pending.get(key)
     pending.delete(key)
     const text = replyBuf.get(key) || ''
     replyBuf.delete(key)
     if (!entry || !entry.recallId) return
     if (!text) {
-      log(`[whale-memory] adoption settle recall=${entry.recallId} skipped=no_reply_text`)
+      log(`[whale-memory] adoption settle recall=${entry.recallId} skipped=no_reply_text state=unknown`)
       return
     }
     try {
       const verdict = judgeReply(text, entry.nodes)
-      log(`[whale-memory] adoption settle recall=${entry.recallId} chars=${text.length} adopted=${verdict.adopted}`)
-      if (!verdict.adopted) return
-      const res = backend.markRecallUsed?.(entry.recallId, true)
-      if (res && res.ok) {
+      const state = verdict.adopted ? 1 : 2
+      log(`[whale-memory] adoption settle recall=${entry.recallId} chars=${text.length} adopted=${verdict.adopted} state=${state}`)
+      const res = backend.markRecallUsed?.(entry.recallId, state)
+      if (verdict.adopted && res && res.ok) {
         log(`[whale-memory] adoption recall=${entry.recallId} cited=${verdict.nodeIds.length} chars=${text.length}`)
       }
     } catch (err) {
       log(`[whale-memory] adoption fail-open: ${err?.name || err?.message || err}`)
+    }
+  }
+
+  /** 结算某会话所有残留步（回合关闭/会话销毁）：只清该会话的 pending 与缓冲。 */
+  const settleSession = (sid) => {
+    const prefix = `${String(sid)}\u0000`
+    const keys = new Set()
+    for (const key of pending.keys()) if (String(key).startsWith(prefix)) keys.add(key)
+    for (const key of replyBuf.keys()) if (String(key).startsWith(prefix)) keys.add(key)
+    for (const key of keys) settleStep(key)
+    lastStepKey.delete(String(sid))
+  }
+
+  /** 清理 attemptId 映射里属于某会话的条目（防止长会话无限增长）。 */
+  const pruneAttempts = (sid = '') => {
+    if (!sid && attemptStep.size < 400) return
+    const prefix = sid ? `${String(sid)}:` : ''
+    for (const [attemptId, stepKey] of attemptStep) {
+      if ((!sid && attemptStep.size >= 400) || (prefix && String(attemptId).startsWith(prefix)) || keyOfSession(stepKey) === String(sid)) {
+        attemptStep.delete(attemptId)
+      }
     }
   }
 
@@ -632,7 +677,14 @@ export function installHook(ctx, {
         // 不静默：身份未定是状态而非"没有记忆"，每会话只打一次（防止每步刷屏）。
         if (identityState && identityState.identitySkipLogged !== sid) {
           identityState.identitySkipLogged = sid
-          log('[whale-memory] identity unavailable: recall/rules skipped (identity_required)')
+          // B11：reason 可判定（no_cwd/host_pending/host_empty/...），不再让运维面对同一句 identity_required。
+          identityState.lastSkip = {
+            sessionId: sid,
+            reason: String(ident.reason || 'identity_unavailable'),
+            origin: String(agent?.session?.header?.origin || ''),
+            at: Date.now() / 1000,
+          }
+          log(`[whale-memory] identity unavailable: recall/rules skipped (identity_required reason=${ident.reason || 'unknown'})`)
         }
         return decision
       }
@@ -657,7 +709,14 @@ export function installHook(ctx, {
       const query = extractQuery(payload.messages)
       cache.delete(sid)
       // 上一步的回复已完整落进 assistant-stream：进入新步前先结算，别让证据过期被下一轮覆盖。
-      settle(sessionId)
+      const prevKey = lastStepKey.get(sid)
+      if (prevKey) settleStep(prevKey)
+      lastStepKey.delete(sid)
+      // 真实宿主 pre-step 一定带 turn/step；测试/老宿主缺省时用会话级通配键（仍能精确结算该步）。
+      const currentKey = Number.isFinite(Number(payload?.turn)) && Number.isFinite(Number(payload?.step))
+        ? stepKeyOf(sid, payload.turn, payload.step)
+        : `${sid}\u0000*`
+      lastStepKey.set(sid, currentKey)
 
       const traceId = `${sid}:${Date.now()}`
       const rulesDir = resolveRuleRoot('', config)
@@ -687,7 +746,7 @@ export function installHook(ctx, {
       if (recallOn && query) {
         const ac = new AbortController()
         inflight.add(ac)
-        const timer = setTimeout(() => ac.abort(), timeoutMs)
+        const timer = setTimeout(() => ac.abort(), recallTimeoutMs())
         try {
           const started = Date.now()
           const result = await backend.recall({
@@ -709,7 +768,7 @@ export function installHook(ctx, {
             recallPrefix = result.prefix
             // 只有真正注入的召回才登记采纳待判（预算裁掉/零命中的行没有可采纳对象）。
             if (result.recallId) {
-              pending.set(sid, { recallId: Number(result.recallId), nodes: result.injectedNodes || [] })
+              pending.set(currentKey, { recallId: Number(result.recallId), nodes: result.injectedNodes || [], stepKey: currentKey })
             }
             log(`[whale-memory] recall ok hits=${Number(result.hits || 0)} chars=${result.prefix.length} ms=${Date.now() - started}`)
           }
@@ -741,21 +800,40 @@ export function installHook(ctx, {
     return decision
   }
 
-  /** 回复侧文本增量：按 (turn, step) 累积，供结算时判「是否引用了注入节点」。 */
+  /**
+   * 回复侧文本增量：先由 `start` 帧把 attemptId 映射到 (session,turn,step)，
+   * chunk 帧再落到该步的缓冲。chunk 帧本身不带 turn/step（rc.5 实测），
+   * 直接按旧代码读 frame.turn 会永远 '-'，只能按会话串味。
+   */
   const offStream = ctx.on('agent/assistant-stream', (payload) => {
     try {
       if (disposed) return
       const frame = payload?.frame
       const agent = payload?.agent
-      if (!frame || frame.type !== 'chunk') return
-      const chunk = frame.chunk
-      if (!chunk || chunk.type !== 'text-delta' || typeof chunk.text !== 'string') return
+      if (!frame) return
       const sid = agent?.session?.id ?? agent?.id
       if (!sid) return
-      const key = String(sid)
+      if (frame.type === 'start') {
+        if (frame.attemptId !== undefined && Number.isFinite(Number(frame.turn)) && Number.isFinite(Number(frame.step))) {
+          attemptStep.set(String(frame.attemptId), stepKeyOf(sid, frame.turn, frame.step))
+          pruneAttempts()
+        }
+        return
+      }
+      if (frame.type !== 'chunk') return
+      const chunk = frame.chunk
+      if (!chunk || chunk.type !== 'text-delta' || typeof chunk.text !== 'string') return
+      // 首选 start 帧建立的映射（rc.5 真实帧只有 start 带 turn/step）；兼容老宿主/测试
+      // 在 chunk 帧上带 turn/step 的形态；两者都没有才落到会话级兜底（极少数）。
+      let key = attemptStep.get(String(frame.attemptId))
+        || (Number.isFinite(Number(frame.turn)) && Number.isFinite(Number(frame.step))
+          ? stepKeyOf(sid, frame.turn, frame.step)
+          : `${sid}\u0000*`)
+      // 宿主没给 turn/step（或测试直发 chunk）时，落到当前会话的通配步键。
+      if (!replyBuf.has(key) && pending.has(`${sid}\u0000*`)) key = `${sid}\u0000*`
       const prev = replyBuf.get(key) || ''
       if (prev.length >= REPLY_BUF_MAX) return
-      if (!prev) log(`[whale-memory] stream first delta turn=${frame.turn ?? '-'} step=${frame.step ?? '-'}`)
+      if (!prev) log(`[whale-memory] stream first delta key=${key.split('\u0000').slice(1).join('/')} attempt=${frame.attemptId ?? '-'}`)
       replyBuf.set(key, (prev + chunk.text).slice(0, REPLY_BUF_MAX))
     } catch { /* 观测信号 fail-open，不影响流式回复 */ }
   })
@@ -764,7 +842,8 @@ export function installHook(ctx, {
   const offStopping = ctx.on('agent/turn-stopping', ({ agent } = {}) => {
     try {
       const sid = agent?.session?.id ?? agent?.id
-      if (sid) settle(sid)
+      if (sid) settleSession(sid)
+      pruneAttempts(sid ? String(sid) : '')
     } catch (err) {
       log(`[whale-memory] adoption settle fail-open: ${err?.name || err?.message || err}`)
     }
@@ -775,7 +854,8 @@ export function installHook(ctx, {
     const sid = agent?.session?.id ?? agent?.id
     if (!sid) return
     cache.delete(String(sid))
-    settle(sid)
+    settleSession(String(sid))
+    pruneAttempts(String(sid))
   })
 
   ctx.effect(() => ctx.systemPrompt.context({
@@ -802,6 +882,8 @@ export function installHook(ctx, {
     cache.clear()
     pending.clear()
     replyBuf.clear()
+    attemptStep.clear()
+    lastStepKey.clear()
   }
   return { cache, dispose, invalidateRulesCache }
 }

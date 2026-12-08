@@ -137,6 +137,8 @@ test('recalls 过滤：zero / unused / source / since / limit 与键集合', asy
     const [a, bb, c, d, e] = rows.map((row) => Number(row.id))
     // C 事后被回复引用（真实链路尚未接入，测试直接改标记）；A 时间拨到一天前。
     b.withDb((db) => db.prepare('UPDATE recalls SET used=1 WHERE id=?').run(c))
+    // B 已判定未采纳（used=2，三态新口径）：才进"未采纳"榜；used=0 是未知，不得混进来。
+    b.withDb((db) => db.prepare('UPDATE recalls SET used=2 WHERE id=?').run(bb))
     b.withDb((db) => db.prepare('UPDATE recalls SET ts=? WHERE id=?').run(Math.floor(Date.now() / 1000) - 86400, a))
 
     const zero = await b.recalls(100, { filter: 'zero' })
@@ -190,6 +192,9 @@ test('GET /recalls 端到端：真实库行 + zero 过滤的 payload', async () 
 
     const all = await (await fetch(`${root}?limit=50`)).json()
     assert.equal(all.items.length, 2)
+    // B6：响应回传本次过滤分区与 scope，面板空列表时能区分"没记录"与"没带 workspace"。
+    assert.equal(all.scope, 'partition')
+    assert.deepEqual(all.identity, { userId: 'u1', roleId: '', workspace: 'web' })
     const injected = all.items.find((item) => Number(item.injected) === 1)
     assert.ok(injected, '有命中的那次必须回得来且 injected=1')
     assert.ok(Number(injected.chars) > 0)

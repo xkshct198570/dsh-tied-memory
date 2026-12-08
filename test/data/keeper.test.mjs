@@ -603,7 +603,8 @@ test('report：命中未注入/未采纳/失败 job 三段与指标落表（手�
     // 一条零命中（只进零注入率，不进两张来源表）。
     recallRow({ ts: ts - 3600, query: '低分命中规则', hitIds: '["n1"]', injected: 0 })
     recallRow({ ts: ts - 3500, query: '低分命中规则', hitIds: '["n1"]', injected: 0 })
-    recallRow({ ts: ts - 3400, query: '已注入未采纳', hitIds: '["n2"]', injected: 1, chars: 20 })
+    // used=2 = 已判定未采纳（B7 三态）；used=0 是未知，不进采纳分母也不进未采纳榜。
+    recallRow({ ts: ts - 3400, query: '已注入未采纳', hitIds: '["n2"]', injected: 1, chars: 20, used: 2 })
     recallRow({ ts: ts - 3300, query: '已注入已采纳', hitIds: '["n3"]', injected: 1, chars: 20, used: 1 })
     recallRow({ ts: ts - 3200, query: '零命中查询', hitIds: '[]', injected: 0 })
     jobInsert({ kind: 'reflect', state: 'failed', attempts: 3, lastError: 'boom_boom', ts: ts - 600 })

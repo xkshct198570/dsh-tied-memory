@@ -84,7 +84,8 @@ test('identity Ref 解包：Config 输出经 resolveIdentity 后是纯字符串'
   })
 
   const missing = Config({ identity: { mode: 'fixed', userId: '' } })
-  assert.deepEqual(resolveIdentity(missing.identity), { ok: false, error: 'identity_required' })
+  // B11：失败必须带可判定 reason（面板/日志据此区分 no_cwd / host_pending / identity_missing）。
+  assert.deepEqual(resolveIdentity(missing.identity), { ok: false, error: 'identity_required', reason: 'identity_missing' })
 })
 
 test('deepMergeLeaf：对象递归、数组/标量替换、未提交叶子保留', () => {

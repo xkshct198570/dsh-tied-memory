@@ -358,8 +358,9 @@ export function installDefaultHandlers(keeper, deps) {
       const lowScoreHits = db.prepare(`SELECT source, count(*) AS n FROM recalls
         WHERE ts >= ? AND injected = 0 AND hit_ids NOT IN ('[]','')
         GROUP BY source ORDER BY n DESC, source LIMIT 10`).all(ts - 86400)
+      // used 三态（B7）：只统计"已判定未采纳"(2)；used=0 是无回复证据的未知，不能算进未采纳榜。
       const unadopted = db.prepare(`SELECT source, count(*) AS n FROM recalls
-        WHERE ts >= ? AND injected = 1 AND used = 0
+        WHERE ts >= ? AND injected = 1 AND used = 2
         GROUP BY source ORDER BY n DESC, source LIMIT 10`).all(ts - 86400)
       const failedJobs = db.prepare(`SELECT kind, attempts, last_error, updated_at FROM jobs
         WHERE state='failed' AND updated_at >= ? ORDER BY updated_at DESC LIMIT 20`).all(ts - 86400)
@@ -412,7 +413,7 @@ export function installDefaultHandlers(keeper, deps) {
       '',
       '## 未采纳（按来源，近 24h）',
       '',
-      '> 口径：injected=1 且 used=0（used 由回复引用弱信号回写：注入节点原文 10 字窗口或中文 bigram 覆盖命中即记采纳；改写幅度大的回复可能漏判）。日报不落 query 原文，只按 source 计数。',
+      '> 口径：injected=1 且 used=2（已判定未采纳；used=0 为未知不进榜。used 由回复引用弱信号回写：注入节点原文 10 字窗口或中文 bigram 覆盖命中即记采纳；改写幅度大的回复可能漏判）。日报不落 query 原文，只按 source 计数。',
       '',
       ...sourceCountTable(data.unadopted, '未采纳次数'),
       '',

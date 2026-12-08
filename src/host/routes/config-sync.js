@@ -133,7 +133,10 @@ export async function handleConfigSync({
       return sendJson(res, 200, {
         ok: true,
         config: echoConfig(config),
-        runtimeIdentity: identityView(),
+        // B6：面板写请求要带的是**会话身份**（workspace 来自会话 cwd），不是控制面 Config 身份。
+        // 旧实现回 identityView() → workspace 恒 '' → 面板 /recalls 永远只查共享分区（空页）。
+        runtimeIdentity: runtimeIdentity || identityView(),
+        identityView: identityView(),
         // 客户端据此决定是否给读写请求带显式身份；远端只读面板不得覆盖。
         identityOverride: Boolean(identityOverride),
       })

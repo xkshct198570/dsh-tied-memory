@@ -97,7 +97,7 @@ function resolveWorkspace(cfgWorkspace, hint, sessionWorkspace) {
  *   | { ok: false, error: 'identity_required' }}
  */
 export function resolveIdentity(cfg, hint = null, hostUserId = '', sessionWorkspace = '', hostState = undefined) {
-  if (!cfg) return { ok: false, error: 'identity_required' }
+  if (!cfg) return { ok: false, error: 'identity_required', reason: 'no_config' }
   const mode = value(cfg.mode, 'auto')
   const cfgUserId = text(cfg, 'userId')
   const cfgRoleId = text(cfg, 'roleId')
@@ -119,7 +119,7 @@ export function resolveIdentity(cfg, hint = null, hostUserId = '', sessionWorksp
   if (mode === 'fixed') {
     // fixed 行为不变：userId 只认 hint/Config，宿主 userId 不参与。
     const userId = hintedUserId || cfgUserId
-    if (!userId) return { ok: false, error: 'identity_required' }
+    if (!userId) return { ok: false, error: 'identity_required', reason: 'identity_missing' }
     const userIdSource = hintedUserId
       ? /** @type {IdentitySource} */ ('hint')
       : /** @type {IdentitySource} */ ('config')
@@ -137,11 +137,12 @@ export function resolveIdentity(cfg, hint = null, hostUserId = '', sessionWorksp
   if (hintedUserId) user = { value: hintedUserId, source: 'hint' }
   else if (hostPhase === 'ready') {
     // 不变量：ready 必须有 id；空值说明状态机与值不同源，按未就绪处理，绝不回落到 Config。
-    if (!hostId) return { ok: false, error: 'identity_required' }
+    if (!hostId) return { ok: false, error: 'identity_required', reason: 'host_ready_empty' }
     user = { value: hostId, source: 'host' }
   } else if (hostPhase === 'pending' || hostPhase === 'empty') {
     // 架构书 §5.5.1：身份未知 ≠ 没有身份。回落 Config/local 会写出一个宿主 id 到位后被放弃的分区。
-    return { ok: false, error: 'identity_required' }
+    // reason 必须可判定（B11）：否则运维只能看到同一句 identity_required，分不清"宿主未落定"与"没 cwd"。
+    return { ok: false, error: 'identity_required', reason: hostPhase === 'pending' ? 'host_pending' : 'host_empty' }
   } else if (cfgUserId) user = { value: cfgUserId, source: 'config' }
   else user = { value: 'local', source: 'default' }
 
@@ -186,7 +187,9 @@ export function isDelegatedHeader(header) {
  */
 export function sessionIdentityOf({ header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState }) {
   const sessionWorkspace = header ? deriveWorkspace(header) : ''
-  if (!header || !sessionWorkspace) return { ok: false, error: 'identity_required' }
+  // reason 是诊断字段（B11）：只用于日志/面板说明，不参与任何写/读授权判断。
+  if (!header) return { ok: false, error: 'identity_required', reason: 'no_header' }
+  if (!sessionWorkspace) return { ok: false, error: 'identity_required', reason: 'no_cwd' }
   const hostUserId = typeof getHostUserId === 'function' ? String(getHostUserId() || '') : ''
   const hostState = typeof getHostIdentityState === 'function' ? getHostIdentityState() : undefined
   const resolved = resolveIdentity(
@@ -196,8 +199,10 @@ export function sessionIdentityOf({ header, getIdentityCfg, getIdentityHint, get
     sessionWorkspace,
     hostState,
   )
-  if (!resolved?.ok || !resolved.identity?.userId || !resolved.identity?.workspace) {
-    return { ok: false, error: 'identity_required' }
+  if (!resolved?.ok) {
+    return { ok: false, error: 'identity_required', reason: resolved?.reason || 'identity_unavailable' }
   }
+  if (!resolved.identity?.userId) return { ok: false, error: 'identity_required', reason: 'identity_empty_user' }
+  if (!resolved.identity?.workspace) return { ok: false, error: 'identity_required', reason: 'identity_empty_workspace' }
   return { ok: true, identity: resolved.identity, sources: resolved.sources }
 }

@@ -406,7 +406,7 @@ test('hook：规则写入不破坏采纳结算（recallId/markRecallUsed 仍按�
     frame: { type: 'chunk', turn: 1, step: 1, chunk: { type: 'text-delta', text: `按记忆：${injected}` } },
   })
   state.handlers['agent/turn-stopping']({ agent: { session: { id: 's1' } } })
-  assert.deepEqual(used, [[3, true]])
+  assert.deepEqual(used, [[3, 1]])
   assert.equal(readFileSync(join(rulesDir, 'rule-role.md'), 'utf8').includes('只审不施工'), true)
 })
 

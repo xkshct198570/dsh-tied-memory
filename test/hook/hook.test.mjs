@@ -131,10 +131,11 @@ test('hook：回复引用注入节点 → turn-stopping 回写 used=1（真实 r
 
   state.handlers['agent/assistant-stream'](streamFrame(1, 1, `按记忆：${INJECTED_TEXT}，所以用 start-gateway.sh。`))
   state.handlers['agent/turn-stopping']({ agent: { session: { id: 's3', header: { cwd: '/work/ws' } } } })
-  assert.deepEqual(calls, [[7, true]])
+  // B7：三态写入，1=已采纳（旧实现写 true；库列只能存整数，接口也按 1/2 定义）。
+  assert.deepEqual(calls, [[7, 1]])
 })
 
-test('hook：回复没有引用 → 不回写（used 保持未判定 0）', async () => {
+test('hook：回复没有引用 → 结算为已判定未采纳 used=2（不是保持 0/未知）', async () => {
   const { ctx, state } = fakeCtx()
   const calls = []
   installHook(ctx, {
@@ -153,7 +154,8 @@ test('hook：回复没有引用 → 不回写（used 保持未判定 0）', asyn
   }, async () => ({ kind: 'enter' }))
   state.handlers['agent/assistant-stream'](streamFrame(1, 1, '今天下午三点开会，先改面板配色。', 's4'))
   state.handlers['agent/turn-stopping']({ agent: { session: { id: 's4', header: { cwd: '/work/ws' } } } })
-  assert.deepEqual(calls, [])
+  // 有文本但无引用证据 → 2（已判定未采纳）进分母；0 只留给"没有回复文本"的未知。
+  assert.deepEqual(calls, [[11, 2]])
 })
 
 test('hook：下一条 pre-step 结算上一步（不必等 turn-stopping）', async () => {
@@ -176,7 +178,7 @@ test('hook：下一条 pre-step 结算上一步（不必等 turn-stopping）', a
   await pre(1)
   state.handlers['agent/assistant-stream'](streamFrame(1, 1, INJECTED_TEXT, 's5'))
   await pre(2)
-  assert.deepEqual(calls, [[21, true]], '第二步开始时第一步的证据必须已结算')
+  assert.deepEqual(calls, [[21, 1]], '第二步开始时第一步的证据必须已结算')
   state.handlers['agent/turn-stopping']({ agent: { session: { id: 's5', header: { cwd: '/work/ws' } } } })
   assert.equal(calls.length, 1, '已结算的条目不许重复回写')
 })

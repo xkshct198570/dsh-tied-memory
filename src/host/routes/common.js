@@ -47,6 +47,8 @@ export function makeIdentityView({ config, identity, ident, identityState }) {
     workspaceSource: ident.sources?.workspace || 'default',
     runtimeWorkspace: identityState?.lastRecall?.workspace || null,
     runtimeWorkspaceSource: identityState?.lastRecall?.workspaceSource || null,
+    // B11：最近一次身份跳过原因（no_cwd/host_pending/...），面板可解释"为什么这一轮没召回"。
+    lastSkip: identityState?.lastSkip || null,
   })
 }
 

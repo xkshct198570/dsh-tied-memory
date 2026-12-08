@@ -98,14 +98,14 @@ test('resolveIdentity auto 四态（S4 §5.5.1）：absent 才回落；pending/e
   // absent（无账号服务）：Config 是稳定身份，允许回落。
   assert.equal(resolveIdentity(cfg, null, '', 'ws', 'absent').identity.userId, 'cfg-user')
   // pending/empty：身份未知，不回落出临时分区。
-  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', 'pending'), { ok: false, error: 'identity_required' })
-  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', 'empty'), { ok: false, error: 'identity_required' })
+  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', 'pending'), { ok: false, error: 'identity_required', reason: 'host_pending' })
+  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', 'empty'), { ok: false, error: 'identity_required', reason: 'host_empty' })
   // 对象形态（identity-source getState 可返回 { phase }）同样识别。
-  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', { phase: 'pending' }), { ok: false, error: 'identity_required' })
+  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', { phase: 'pending' }), { ok: false, error: 'identity_required', reason: 'host_pending' })
   // ready：宿主 id 优先于 Config。
   assert.equal(resolveIdentity(cfg, null, 'host-user', 'ws', 'ready').identity.userId, 'host-user')
   // ready 但没有 id 是状态机不一致：按未就绪拒，不得回落。
-  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', 'ready'), { ok: false, error: 'identity_required' })
+  assert.deepEqual(resolveIdentity(cfg, null, '', 'ws', 'ready'), { ok: false, error: 'identity_required', reason: 'host_ready_empty' })
   // hint.userId 是显式身份声明，即使宿主 pending 也生效（不是回落）。
   assert.equal(
     resolveIdentity(cfg, { userId: 'hint-user' }, '', 'ws', 'pending').identity.userId,
@@ -209,7 +209,7 @@ test('resolveIdentity fixed：行为不变，宿主 userId 不参与；缺 userI
   assert.equal(ident.source, 'config')
 
   const empty = Config({ identity: { mode: 'fixed', userId: '' } }).identity
-  assert.deepEqual(resolveIdentity(empty, null, 'host-user'), { ok: false, error: 'identity_required' })
+  assert.deepEqual(resolveIdentity(empty, null, 'host-user'), { ok: false, error: 'identity_required', reason: 'identity_missing' })
 })
 
 /** 起一个临时 server；返回 base + close。 */
@@ -240,16 +240,21 @@ test('/stats：identity 带 source/workspaceSource 与 migration 只读字段，
       mode: 'auto', userId: 'host-9', roleId: '', workspace: 'web', source: 'host', workspaceSource: 'config',
       // 会话维度只在 hook 里生效；路由读不到 header，只能回显最近一次召回真正用的 workspace。
       runtimeWorkspace: '/home/hy/hy', runtimeWorkspaceSource: 'session',
+      // B11：最近一次身份跳过原因（这里没有跳过 → null）。
+      lastSkip: null,
     })
     assert.deepEqual(body.migration, migration.state)
     assert.equal(JSON.stringify(body).includes('memory text'), false)
 
-    // /config 也回 runtimeIdentity：面板页头用它显示会话 workspace（而不是 Config 值）。
+    // /config 的 runtimeIdentity 必须是**会话身份**（B6：面板把它拼进 /recalls 等请求参数）；
+    // 旧实现回 Config 视图，workspace 恒 ''，面板召回页因此空白。
     const cfgRes = await fetch(`${base}/whale-memory/api/config`)
     const cfgBody = await cfgRes.json()
     assert.equal(cfgRes.status, 200)
-    assert.equal(cfgBody.runtimeIdentity.runtimeWorkspace, '/home/hy/hy')
-    assert.equal(cfgBody.runtimeIdentity.runtimeWorkspaceSource, 'session')
+    assert.equal(cfgBody.runtimeIdentity.workspace, '/home/hy/hy')
+    assert.equal(cfgBody.runtimeIdentity.userId, 'host-9')
+    assert.equal(cfgBody.runtimeIdentity.sessionId, '')
+    assert.equal(cfgBody.identityView.runtimeWorkspace, '/home/hy/hy')
 
     // 搜索请求显式带 workspace 时优先请求值；不带保持 Config。
     await fetch(`${base}/whale-memory/api/search`, {
@@ -280,11 +285,11 @@ test('会话身份唯一判据：header 矩阵与 identity_required（工具/画
   assert.equal(isDelegatedHeader(null), false)
 
   // 会话身份：缺 header / 缺 cwd / fixed 缺 userId → identity_required；正常 → host+session 来源。
-  assert.deepEqual(sessionIdentityOf({ header: null, ...deps }), { ok: false, error: 'identity_required' })
-  assert.deepEqual(sessionIdentityOf({ header: {}, ...deps }), { ok: false, error: 'identity_required' })
+  assert.deepEqual(sessionIdentityOf({ header: null, ...deps }), { ok: false, error: 'identity_required', reason: 'no_header' })
+  assert.deepEqual(sessionIdentityOf({ header: {}, ...deps }), { ok: false, error: 'identity_required', reason: 'no_cwd' })
   assert.deepEqual(
     sessionIdentityOf({ header: { cwd: '/tmp/ws' }, ...deps, getIdentityCfg: () => ({ mode: 'fixed' }) }),
-    { ok: false, error: 'identity_required' },
+    { ok: false, error: 'identity_required', reason: 'identity_missing' },
   )
   const got = sessionIdentityOf({ header: { cwd: '/tmp/ws' }, ...deps })
   assert.equal(got.ok, true)
@@ -298,7 +303,7 @@ test('会话身份唯一判据：header 矩阵与 identity_required（工具/画
   for (const phase of ['pending', 'empty']) {
     assert.deepEqual(
       sessionIdentityOf({ header: { cwd: '/tmp/ws' }, ...cfgWithUser, getHostIdentityState: () => phase }),
-      { ok: false, error: 'identity_required' },
+      { ok: false, error: 'identity_required', reason: phase === 'pending' ? 'host_pending' : 'host_empty' },
       `${phase} 不得回落 Config 分区`,
     )
   }
