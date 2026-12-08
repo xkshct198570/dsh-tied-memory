@@ -1,5 +1,12 @@
 {
-  "node": null,
+  "node": [
+    "Config",
+    "apply",
+    "createBackendProxy",
+    "createWhaleMemoryService",
+    "inject",
+    "runRulesSelfHeal"
+  ],
   "acorn": [
     "Config",
     "apply",

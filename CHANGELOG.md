@@ -1,12 +1,28 @@
 # Changelog
 
-## 0.10.2 — 未发布（语义召回 hotfix，2026-12-08）
+## 0.10.2 — 2026-12-09（语义召回可用性 + 观测真实 + 成本闸）
 
-- **修复语义一路恒死**：`prefetchQueryVector` 把自己的扁平 `cfg` 再喂给 `embedTexts`，被二次 `embedConfig()` 解算成
-  `embed.enabled=undefined` → 每次召回都抛 `embed_disabled`、只走 FTS（真机日志实锤）。改为传插件 `config`，
-  查询超时仍用 `queryTimeoutMs` 覆盖。回归：`test/unit/embed-query.test.mjs`（旧代码必红）。
-- **回填超时放宽**：`embed.timeoutMs` schema 默认 2000ms 低于 bge-m3 冷启（实测 10.9s），keeper 每批都 `embed_timeout`；
-  live profile patch 显式设 15000ms（查询侧仍是 800ms fail-open）。发布前需把该值落进 schema 默认。
+语义召回此前"有功能但常不可用"：模型卸载后查询必超时、新写入要等次日回填、改正文不清旧向量、失败被记成 job 成功。
+本版按 `docs/鲸忆补完-{架构书,施工计划书}-v1-2026-12-02.md` S7 全量修复，并补 0.10.1 hotfix 的默认值。
+
+- **B1 冷启可用**：embed 请求带 `keep_alive`（默认 30m）；`embed.timeoutMs` 默认 15000、`queryTimeoutMs` 默认 2500；
+  新增 `embed.warmMinutes`（默认 4）后台轻量预热，模型卸载后召回不再退化 FTS。召回总预算按语义配置推导，避免被更小的 abort 掐死。
+- **B2 回填及时**：新增短周期 catch-up（60s，带 pending/在飞去重），新写入不再等 24h maintenance。
+- **B4 改正文清向量**：`invalidateVectorsFor` 统一面板改正文 / 自动 MERGE / 候选 accept 三条路径；开关关闭也清（置 none），
+  下次开启不会拿旧文本向量。
+- **B5/B9 失败可见与自愈**：批次失败让 vector job 进 failed（stats「最近失败」可见）；节点级指数退避（30s→30min，8 次上限）
+  自动窗口内恢复，超窗才 failed；手动回填仍可清零重试。
+- **B3 观测真实**：embed 查询/预热失败进 `/stats.health.vector.semantic`（连续失败、last_error、last_ok），面板健康位红灯。
+- **B6 面板召回分区**：`/config.runtimeIdentity` 改回会话身份（workspace 来自会话 cwd），面板 `/recalls` 不再空白；`GET /recalls` 回传 scope/identity。
+- **B7 采纳三态**：`recalls.used` 语义为 0=未知 / 1=已采纳 / 2=已判定未采纳；采纳率分母只算已判定；回复缓冲按 session+turn+step 归属
+  （用 assistant-stream 的 start 帧 attemptId 映射），无文本的工具步不再被当成"未采纳"。
+- **B8 outbox 不静默**：统计读失败返回 null+error（不是 0）；flush `ok:false` 进 stats 且 watchdog 节流打日志。
+- **B10 后台成本闸**：`wrap.autoCostAck`（默认 false）显式确认后 idle/disposed 才触发；`maxRunsPerDay` 默认 6→4、`maxQueued` 8→4；
+  面板设置页新增成本确认开关，概览卡开自动收尾时一次动作同时确认。
+- **B11 身份跳过可判定**：失败带 reason（no_cwd/host_pending/host_empty/identity_missing），日志与 `/stats.identity.lastSkip` 可查。
+- **B12 写限次口径**：只对成功写入计数，失败/候选不占额并单独计 rejected；超限文案含成功/被闸/如何继续。
+
+测试：`npm test` 1317 tests / pass 1316 / skip 1 / fail 0（2026-12-09 实测）。
 
 ## 0.10.1 — 2026-12-06（命名对照守卫与契约）
 

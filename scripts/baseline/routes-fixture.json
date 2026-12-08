@@ -37,6 +37,7 @@
     "keys": [
       "config",
       "identityOverride",
+      "identityView",
       "ok",
       "runtimeIdentity"
     ]
@@ -58,8 +59,10 @@
     "status": 200,
     "ok": true,
     "keys": [
+      "identity",
       "items",
-      "ok"
+      "ok",
+      "scope"
     ]
   },
   {
