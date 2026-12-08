@@ -27,7 +27,24 @@ jobs:
       - name: Manual generated block
         run: node scripts/manual-build.mjs --check
       - name: Tests
-        run: npm test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/whale-test.log
+      # 无 gh CLI 的运维侧查不到 Actions 日志（API 需管理员权限）。失败时把可判定的
+      # 失败行挂到本次 commit 评论上，公开可读、可复制；成功不产生任何评论。
+      - name: Publish failure diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '```'
+            grep -E "^not ok|^# fail|AssertionError|Error:|\[test-counts\]|\[compare\] FAIL|\[gate\]" /tmp/whale-test.log | head -160
+            echo '```'
+          } > /tmp/diag.md
+          jq -Rs '{body: .}' /tmp/diag.md > /tmp/diag.json
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" --input /tmp/diag.json || true
       - name: Pack release asset (stable filename for /latest/download)
         run: |
           npm pack
