@@ -40,7 +40,9 @@ jobs:
         run: |
           {
             echo '```'
-            grep -E "^not ok|^# fail|AssertionError|Error:|\[test-counts\]|\[compare\] FAIL|\[gate\]" /tmp/whale-test.log | head -160
+            grep -nE "FAIL|^not ok|AssertionError|Error|✖|\[test-counts\]|\[gate\]" /tmp/whale-test.log | tail -120 || true
+            echo '--- tail ---'
+            tail -60 /tmp/whale-test.log || true
             echo '```'
           } > /tmp/diag.md
           jq -Rs '{body: .}' /tmp/diag.md > /tmp/diag.json
