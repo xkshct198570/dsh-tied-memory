@@ -9,7 +9,7 @@ import {
   validLayer, validLevel, validMemoryType,
 } from './decide.js'
 import { privacyCheck } from './privacy.js'
-import { resetVectorMetaFor } from '../embed.js'
+import { invalidateVectorsFor } from '../embed.js'
 import { isActiveHashConflict, recordEvolution, recordWrite, withTx } from './audit.js'
 
 /** minConfidence 缺省（架构书 §5.1）：distill 缺 confidence 时按 0.5 走，低于它转审核。 */
@@ -272,8 +272,8 @@ function processEventInTx(db, event, config = {}) {
       // 正文改写必须留 evolution（审计 P2-F6）：影子审阅 accept 的 MERGE 有留痕，
       // auto 路径旧实现只有 writes，没有 evolution，两条路径的回溯口径不一致。
       const before = db.prepare('SELECT text FROM nodes WHERE id=?').get(targetId) || {}
-      // 正文改写后旧向量必失效：embed 开启时置 pending 重算（关闭时不动列，保持数据面）。
-      const vecReset = embedOn ? ", vector_state='pending', embedding=NULL" : ''
+      // 正文改写后旧向量必失效（B4）：统一 helper，开关关时置 none、开时置 pending。
+      const vecReset = ''
       try {
         withTx(db, () => {
           if (expiredAt !== null) {
@@ -283,7 +283,7 @@ function processEventInTx(db, event, config = {}) {
             db.prepare(`UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, updated_at=?${vecReset} WHERE id=?`)
               .run(text, contentHash(text), bigrams(text), ts, targetId)
           }
-          if (embedOn) resetVectorMetaFor(db, [targetId])
+          invalidateVectorsFor(db, [targetId], { enabled: embedOn })
           if (String(before.text ?? '') !== text) {
             recordEvolution(db, {
               ts, fromId: targetId, toId: targetId, field: 'text',

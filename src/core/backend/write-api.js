@@ -9,6 +9,7 @@ import { now } from '../db.js'
 import { applyNeighborNotes, parseTags } from '../relations.js'
 import { value } from '../../shared/config-values.js'
 import { whereOf } from './base.js'
+import { invalidateVectorsFor } from '../embed.js'
 
 export const writeApi = {
 
@@ -196,6 +197,10 @@ export const writeApi = {
           WHERE id=?`).run(
           text, contentHash(text), bigrams(text), status, level, tags, layer, nextPointer, ts, target,
         )
+        // 面板/接口改正文后旧向量必失效（B4）：与自动路径同一个 helper，不再漏清。
+        if (textChanged) {
+          invalidateVectorsFor(db, [target], { enabled: Boolean(value(this._config()?.embed)?.enabled) })
+        }
       }
       /** 一个字段的改动 = 一条 writes + 一条 evolution（面板「写入」页与「演化」页同源）。 */
       const audit = (action, field, oldValue, newValue, reason) => {

@@ -7,6 +7,7 @@ import {
 } from './decide.js'
 import { isActiveHashConflict, recordEvolution, recordWrite } from './audit.js'
 import { insertNodeRow, validAtOf } from './process.js'
+import { invalidateVectorsFor } from '../embed.js'
 
 /**
  * 影子候选落库（review accept 的唯一执行器）：按 payload.shadowOf 执行与 auto 模式同构的动作。
@@ -20,9 +21,10 @@ import { insertNodeRow, validAtOf } from './process.js'
  * @param {object} payload recordWrite 存入的决策载荷
  * @param {string} shadowOf ADD/MERGE/SUPERSEDE/REVIEW
  * @param {number} writeId writes 行 id
+ * @param {{ embedEnabled?: boolean }} [opts] 向量失效口径（由调用方按实时 config 解算）
  * @returns {{ ok: boolean, id?: string, error?: string }}
  */
-export function acceptCandidate(db, row, text, payload, shadowOf, writeId) {
+export function acceptCandidate(db, row, text, payload, shadowOf, writeId, opts = {}) {
   const ts = now()
   const ident = {
     userId: String(row.user_id ?? ''),
@@ -74,6 +76,10 @@ export function acceptCandidate(db, row, text, payload, shadowOf, writeId) {
       } else {
         db.prepare(`UPDATE nodes SET text=?, text_hash=?, text_bigrams=?, source=?, updated_at=?
           WHERE id=? AND status='active'`).run(text, contentHash(text), bigrams(text), source, ts, targetId)
+      }
+      // 候选 MERGE 接受后旧向量必失效（B4）：与面板改正文/自动 MERGE 共用同一 helper。
+      if (String(target.text ?? '') !== text) {
+        invalidateVectorsFor(db, [targetId], { enabled: opts?.embedEnabled === true })
       }
     } catch (err) {
       if (isActiveHashConflict(err)) return { ok: false, error: 'duplicate_active' }

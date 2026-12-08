@@ -406,7 +406,9 @@ export function createWriteQueue({ store, config, log = () => {}, getLlm = null,
         try { payload = JSON.parse(String(row.payload ?? '{}')) || {} } catch { payload = {} }
         const text = normalize(String(row.after_text ?? ''))
         if (!text || text.length > TEXT_LIMIT) return { ok: false, error: 'invalid_text' }
-        return withTx(db, () => acceptCandidate(db, row, text, payload, String(payload.shadowOf || 'ADD'), writeId))
+        return withTx(db, () => acceptCandidate(db, row, text, payload, String(payload.shadowOf || 'ADD'), writeId, {
+          embedEnabled: Boolean(value(liveConfig()?.embed)?.enabled),
+        }))
       })
     } catch (err) {
       return { ok: false, error: String(err?.message || err) }
