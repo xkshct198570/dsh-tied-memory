@@ -205,6 +205,8 @@ export const ERROR_TABLE = Object.freeze({
   sync_disabled: mapped(400, 'sync_disabled'),
   // 语义召回（S2/S3）：能力未上线/keeper 不可用/向量写失败——内部码，客户端原码透出。
   embed_disabled: statusOnly(501),
+  // B7：采纳回写只接受 0/1/2 三态；非法值属调用方参数错误（内部码，客户端原码透出）。
+  invalid_used_state: statusOnly(400),
   keeper_unavailable: statusOnly(501),
   vector_write_failed: statusOnly(500),
   target_not_found: statusOnly(404),
