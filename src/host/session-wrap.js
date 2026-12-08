@@ -67,16 +67,19 @@ export function installSessionWrap(ctx, {
     return {
       enabled: bool(w.enabled, true),
       explicit: bool(w.explicit, true),
-      idle: bool(w.idle, true),
-      disposed: bool(w.disposed, true),
+      // B10：代码默认必须与 schema 一致（旧实现缺省 true，配置对象缺字段时会静默开启后台收费收尾）。
+      idle: bool(w.idle, false),
+      disposed: bool(w.disposed, false),
+      // 后台自动触发的成本确认：没有它，idle/disposed 只入队"不触发"，原因可判定。
+      autoCostAck: bool(w.autoCostAck, false),
       idleMinutes: num(w.idleMinutes, 10),
       maxItems: num(w.maxItems, 8),
       // 普通记忆自动入库（S1）：mode auto|review；review＝0.7.3 回退（全部影子候选）。
       ingest: ingestPolicyOf(w.ingest),
       spoolTtlHours: num(w.spoolTtlHours, 24),
       retentionDays: num(w.retentionDays, 180),
-      maxRunsPerDay: num(w.maxRunsPerDay, 6),
-      maxQueued: num(w.maxQueued, 8),
+      maxRunsPerDay: num(w.maxRunsPerDay, 4),
+      maxQueued: num(w.maxQueued, 4),
       report: reportOverride === null ? bool(w.report, true) : Boolean(reportOverride),
       // 0.6.8：provider 曾漏投影，导致 wrap.provider 配了也被 selection 覆盖（真机 01:44 证据）。
       provider: String(value(w.provider, '') || ''),
@@ -402,7 +405,12 @@ export function installSessionWrap(ctx, {
       enabled: wrapCfg().enabled,
       maxRunsPerDay: wrapCfg().maxRunsPerDay,
       jobs: trigger.activeWrapJobs(),
-      auto: { enabled: wrapCfg().idle, idleMinutes: wrapCfg().idleMinutes },
+      auto: {
+        enabled: wrapCfg().idle,
+        idleMinutes: wrapCfg().idleMinutes,
+        // 成本确认状态：面板据此显示"已开但未确认（不会触发）"而不是假装在工作。
+        acknowledged: wrapCfg().autoCostAck,
+      },
       reconcileEnabled: wrapCfg().reconcile.enabled,
       job,
       latest,

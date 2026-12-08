@@ -169,6 +169,8 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     if (!supported) return { ok: false, reason: 'unsupported_backend' }
     const cfg = wrapCfg()
     if (!cfg.enabled) return { ok: false, reason: 'wrap_disabled' }
+    // B10 成本闸：后台空闲/关闭触发会真实调用模型；没有显式成本确认一律不跑（不是"记得关"）。
+    if (!cfg.autoCostAck) return { ok: false, reason: 'auto_cost_not_acknowledged' }
     try {
       const today = withDb((db) => countRunsToday(db, now(), { triggers: ['idle', 'disposed'] }))
       if (today >= cfg.maxRunsPerDay) return { ok: false, reason: 'rate_limited' }
@@ -205,6 +207,8 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     if (!cfg.enabled) return { ok: false, reason: 'wrap_disabled' }
     const tx = String(trigger || 'manual')
     const auto = tx === 'idle' || tx === 'disposed'
+    // B10 成本闸只拦后台自动触发（空闲/关闭）：显式/手动是用户当场动作，不受此闸。
+    if (auto && !cfg.autoCostAck) return { ok: false, reason: 'auto_cost_not_acknowledged' }
     // S2：per-session 跳过只拦自动触发（空闲/关闭）；手动/显式始终可用。
     if (auto) {
       try {

@@ -27,6 +27,8 @@ function configOf(dir, overrides = {}) {
     dataDir: dir,
     wrap: {
       enabled: true, explicit: true, idle: true, disposed: true, idleMinutes: 10,
+      // 测试夹具模拟"用户已在面板显式确认后台成本"；未确认的闸由专门用例断言。
+      autoCostAck: true,
       maxItems: 8, spoolTtlHours: 24, maxRunsPerDay: 6,
       ingest: { mode: 'auto', minConfidence: 0.55, dropTaskInstructions: true },
       report: true, model: '', maxMaterialChars: 12000, timeoutMs: 5000,
@@ -611,7 +613,7 @@ test('S1b status.queued：有排队时 count/position/phase=null；无排队为 
   assert.equal(queued.position, 1)
   assert.equal(queued.phase, null)
   assert.ok(queued.materialHash.length > 0)
-  assert.deepEqual(s.wrap.status().auto, { enabled: true, idleMinutes: 10 }, 'S2 auto 接配置（默认 idle=true）')
+  assert.deepEqual(s.wrap.status().auto, { enabled: true, idleMinutes: 10, acknowledged: true }, 'S2 auto 接配置（含成本确认态）')
 })
 
 test('S1b 队首完成后自动推进下一条（handler finally → pump）', async (t) => {

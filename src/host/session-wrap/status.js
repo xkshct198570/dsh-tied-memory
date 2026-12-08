@@ -97,7 +97,11 @@ export function buildWrapStatus({
     spool: spool || { files: 0, bytes: 0 },
     capture: capture || null,
     // S1b 契约：auto 固定 {enabled:false,idleMinutes:0}；S2 才接配置（避免“面板勾了但没接线”）。
-    auto: { enabled: Boolean(auto?.enabled), idleMinutes: Number(auto?.idleMinutes || 0) },
+    auto: {
+      enabled: Boolean(auto?.enabled),
+      idleMinutes: Number(auto?.idleMinutes || 0),
+      acknowledged: Boolean(auto?.acknowledged),
+    },
     lastSkip: lastSkip || null,
     lastManual: lastManual || null,
   }

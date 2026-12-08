@@ -58,12 +58,22 @@ function makeContext(deps) {
     return got.identity
   }
 
-  /** 写工具入口：先过限次再进写路径；超限抛 RATE_LIMITED（文案带本次计数）。 */
-  const beforeWrite = (exec) => {
-    const sessionId = exec?.agent?.session?.id
-    const result = limiter.attempt(String(sessionId ?? ''), maxWrites())
-    if (!result.allowed) throw toolError(TOOL_ERROR.RATE_LIMITED, `${result.count}/${result.max}`)
+  const sessionOf = (exec) => String(exec?.agent?.session?.id ?? '')
+
+  /**
+   * 写工具入口：只判定、不占额（B12）。
+   * 只有后端真正写成功才 recordSuccess；被闸/候选/参数失败由调用方 recordRejected。
+   */
+  const reserveWrite = (exec) => {
+    const gate = limiter.reserve(sessionOf(exec), maxWrites())
+    if (!gate.allowed) {
+      throw toolError(TOOL_ERROR.RATE_LIMITED,
+        `成功 ${gate.success}/${gate.max}，被拒 ${gate.rejected} 次，剩余 0；开启新一轮对话可继续，被闸内容可在面板「写入」页确认候选`)
+    }
+    return gate
   }
+  const commitWrite = (exec) => limiter.recordSuccess(sessionOf(exec))
+  const rejectWrite = (exec, reason = '') => limiter.recordRejected(sessionOf(exec), reason)
 
   /** 与收尾同一 ingestPolicy（缺省/映射的唯一真源在 shared/ingest-policy.js）；工具置信度固定 1.0。 */
   const ingestPolicy = () => ingestPolicyOf(value(config?.wrap?.ingest), { confidence: 1 })
@@ -87,7 +97,7 @@ function makeContext(deps) {
     throw toolError(TOOL_ERROR.BACKEND_FAILED, code)
   }
 
-  return { backend, identityOf, beforeWrite, ingestPolicy, call, readNode, log }
+  return { backend, identityOf, reserveWrite, commitWrite, rejectWrite, ingestPolicy, call, readNode, log }
 }
 
 /** backend.write 失败 → 稳定工具错误码（gate 分类码不含正文，可以进文案）。 */
@@ -142,7 +152,7 @@ export function createMemoryToolDefinitions(deps) {
         throw toolError(TOOL_ERROR.INVALID_ARGS, `tags>${TAGS_LIMIT}`)
       }
       const identity = c.identityOf(exec)
-      c.beforeWrite(exec)
+      c.reserveWrite(exec)
       // 0.8.1-04：工具写入落层（procedural→lesson、semantic→fact；episodic/mixed 不分层）。
       const memoryType = args.memory_type || 'semantic'
       const res = await c.call('write', () => c.backend.write({
@@ -156,7 +166,11 @@ export function createMemoryToolDefinitions(deps) {
         identity,
         ingestPolicy: c.ingestPolicy(),
       }))
-      if (!res?.ok) throw writeFailure(res)
+      if (!res?.ok) {
+        c.rejectWrite(exec, String(res?.error || 'write_rejected'))
+        throw writeFailure(res)
+      }
+      c.commitWrite(exec)
       return {
         ok: true,
         action: String(res.action || ''),
@@ -257,11 +271,15 @@ export function createMemoryToolDefinitions(deps) {
         const derived = layerOfMemoryType(current.node.memory_type)
         if (derived) patch.layer = derived
       }
-      c.beforeWrite(exec)
+      c.reserveWrite(exec)
       const res = await c.call('updateNode', () => c.backend.updateNode(id, patch, {
         identity, expectedUpdatedAt: args.expectedUpdatedAt, origin: 'tool',
       }))
-      if (!res?.ok) throw updateFailure(res.error)
+      if (!res?.ok) {
+        c.rejectWrite(exec, String(res.error || 'update_failed'))
+        throw updateFailure(res.error)
+      }
+      c.commitWrite(exec)
       return { ok: true, id: String(res.id || id), updatedAt: num(res.updated_at, 0) }
     },
   })
@@ -289,11 +307,15 @@ export function createMemoryToolDefinitions(deps) {
         c.log(`[whale-memory] memory_forget noop id=${id} (already archived)`)
         return { ok: true, id, status: 'archived' }
       }
-      c.beforeWrite(exec)
+      c.reserveWrite(exec)
       const res = await c.call('updateNode', () => c.backend.updateNode(id, { status: 'archived' }, {
         identity, origin: 'tool', reason,
       }))
-      if (!res?.ok) throw updateFailure(res.error)
+      if (!res?.ok) {
+        c.rejectWrite(exec, String(res.error || 'forget_failed'))
+        throw updateFailure(res.error)
+      }
+      c.commitWrite(exec)
       return { ok: true, id, status: 'archived' }
     },
   })

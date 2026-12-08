@@ -362,13 +362,16 @@ test('update：正文与另一活跃记忆重复 → DUPLICATE_ACTIVE（不静�
   assert.ok(first.id)
 })
 
-test('每回合写限次：第 6 次 RATE_LIMITED；turn 变化清零；maxWritesPerTurn 即时生效', async (t) => {
+test('每回合写限次：失败/候选不占额，成功 5 次后第 6 次 RATE_LIMITED 且文案可行动；turn 变化清零', async (t) => {
   const backend = freshBackend(t)
   const host = fakeHost()
   const { definitions } = host.install({ backend })
   const agent = agentOf()
   await host.preStep(agent, 1)
 
+  // 先制造两次"不占额"失败：任务句被价值闸拒（NOT_MEMORY 或 CANDIDATE 都算未成功写入）。
+  await rejectsWith(run(definitions, 'memory_remember', { text: '下个会话先整合本次需求并更新交接文档' }, execOf(agent)), TOOL_ERROR.NOT_MEMORY)
+  await rejectsWith(run(definitions, 'memory_remember', { text: '0.8.0-beta1 已装，PID 576417，重启后生效' }, execOf(agent)), TOOL_ERROR.NOT_MEMORY)
   for (let index = 0; index < 5; index += 1) {
     const out = await run(definitions, 'memory_remember', { text: `第 ${index} 条长期规则：任何批量测试都必须独立看 exit code` }, execOf(agent))
     assert.equal(out.ok, true)
@@ -393,18 +396,28 @@ test('每回合写限次：第 6 次 RATE_LIMITED；turn 变化清零；maxWrite
   cramped.disposeAgent(agent)
 })
 
-test('每回合限次器自身：attempt 计数、超限、dispose 释放监听', () => {
+test('每回合限次器自身：成功才占额、被拒不占额、超限可判定、dispose 释放监听（B12）', () => {
   const listeners = new Map()
   const ctx = {
     on(event, handler) { listeners.set(event, handler); return () => listeners.delete(event) },
   }
   const limiter = createWriteRateLimiter({ ctx })
-  assert.equal(limiter.attempt('s9', 1).allowed, true)
-  assert.deepEqual(limiter.attempt('s9', 1), { allowed: false, count: 2, max: 1 })
-  assert.equal(limiter.size(), 1)
-  limiter.dispose()
-  assert.equal(limiter.size(), 0)
-  assert.equal(listeners.size, 0, 'dispose 必须反注册 pre-step/disposed 监听')
+  // 模拟 turn 1 已登记：pre-step 监听器是唯一建槽入口。
+  const pre = listeners.get('agent/pre-step')
+  return (async () => {
+    await pre({ agent: { session: { id: 's9' } }, turn: 1 }, async () => ({ kind: 'enter' }))
+    assert.equal(limiter.reserve('s9', 1).allowed, true)
+    // 只 reserve 不 commit：连续两次被拒/候选都不占额。
+    limiter.recordRejected('s9', 'gate:candidate')
+    limiter.recordRejected('s9', 'gate:stale')
+    assert.deepEqual(limiter.reserve('s9', 1), { allowed: true, success: 0, rejected: 2, max: 1, remaining: 1 })
+    limiter.recordSuccess('s9')
+    assert.deepEqual(limiter.reserve('s9', 1), { allowed: false, success: 1, rejected: 2, max: 1, remaining: 0 })
+    assert.equal(limiter.size(), 1)
+    limiter.dispose()
+    assert.equal(limiter.size(), 0)
+    assert.equal(listeners.size, 0, 'dispose 必须反注册 pre-step/disposed 监听')
+  })()
 })
 
 test('卸载：dispose 逐个反注册工具并清监听', () => {

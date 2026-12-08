@@ -36,13 +36,16 @@ export const DEFAULT_CONFIG = {
   },
   reflect: { enabled: false, model: '', idleMinutes: 30, maxItems: 8, maxRunsPerDay: 24 },
   wrap: {
-    enabled: true, explicit: true, idle: false, disposed: false, idleMinutes: 10,
-    maxItems: 8, spoolTtlHours: 24, retentionDays: 180, maxRunsPerDay: 6,
+    enabled: true, explicit: true, idle: false, disposed: false, autoCostAck: false, idleMinutes: 10,
+    maxItems: 8, spoolTtlHours: 24, retentionDays: 180, maxRunsPerDay: 4,
     ingest: { mode: 'auto', minConfidence: 0.55, dropTaskInstructions: true },
     report: true, model: '', maxMaterialChars: 12000, timeoutMs: 60000,
   },
   consolidate: { enabled: true, intervalHours: 6 },
-  embed: { enabled: false, endpoint: '', model: '', batch: 16 },
+  embed: {
+    enabled: false, endpoint: '', model: '', batch: 16, timeoutMs: 15000, queryTimeoutMs: 2500,
+    keepAlive: '30m', warmMinutes: 4, minCos: 0.55, backfillBatches: 64,
+  },
   privacy: { redact: true, retentionDays: 0, jobPayloadTtlDays: 0 },
   edges: { diffusion: true, minConf: 0.6 },
   sync: {
