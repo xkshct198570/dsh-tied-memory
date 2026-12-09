@@ -18,6 +18,7 @@ export const WRAP_QUEUE_MAX_DEFAULT = 8
  *   canAccept: (sessionId:string) => {ok:boolean, reason?:string},
  *   enqueue: (entry:{sessionId:string, runId:number, materialHash:string, at?:number}) => {ok:boolean, position?:number, reason?:string},
  *   hasSession: (sessionId:string) => boolean,
+ *   entryOf: (sessionId:string) => ({sessionId:string, runId:number, materialHash:string, trigger:string, enqueuedAt:number}|null),
  *   positionOf: (runId:number) => number|null,
  *   head: () => object|null,
  *   size: () => number,
@@ -100,11 +101,13 @@ export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs 
     return removed
   }
 
+  const entryOf = (sessionId) => bySession.get(String(sessionId)) || null
+  const hasSession = (sessionId) => bySession.has(String(sessionId))
   const clear = () => { bySession.clear(); order = [] }
   const snapshot = () => ({ count: order.length, sessions: [...bySession.keys()] })
 
   return {
-    canAccept, enqueue, hasSession: (sid) => bySession.has(String(sid)),
+    canAccept, enqueue, hasSession, entryOf,
     positionOf, head, size: () => order.length, removeByRun, removeBySession, sweep, clear, snapshot,
     get limit() { return limit },
   }

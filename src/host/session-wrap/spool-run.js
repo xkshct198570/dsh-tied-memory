@@ -248,6 +248,23 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
         log(`[whale-memory] wrap disposed queued while busy run in flight`)
       }
     }
+    // 内存队列里已有本会话的待跑项（只含未开跑的项；正在跑的已出队）：
+    // 同 hash 幂等返回；不同 hash 明确拒绝。必须在 createRun 之前判——否则会为被拒材料插一条
+    // 无 spool/job 的幽灵 queued run，采集器却收到 ok:true 并推进去重，材料静默丢失（复审缺陷 A）。
+    if (wrapQueue) {
+      const pending = wrapQueue.entryOf(String(sessionId))
+      if (pending) {
+        if (String(pending.materialHash) === String(hash || '')) {
+          return {
+            ok: true, runId: pending.runId, existing: true, queued: true, state: 'queued',
+            position: wrapQueue.positionOf(pending.runId),
+          }
+        }
+        state.lastSkip = { at: now(), trigger: tx, reason: 'session_queue_full', runId: pending.runId }
+        log(`[whale-memory] wrap trigger rejected session=${String(sessionId)} reason=session_queue_full queuedRun=${pending.runId}`)
+        return { ok: false, reason: 'session_queue_full', queued: true, runId: pending.runId }
+      }
+    }
     let created
     try {
       created = withDb((db) => createRun(db, {
@@ -267,20 +284,25 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     if (!created.active && !created.reset) {
       return { ok: true, runId: run.id, existing: true, done: false, state: run.state }
     }
-    // 同材料已在内存队列里排队 → 幂等返回 existing（不重复占位/建 job）。
-    if (run.state === 'queued' && wrapQueue && wrapQueue.hasSession(String(sessionId))) {
-      return {
-        ok: true, runId: run.id, existing: true, queued: true, state: run.state,
-        position: wrapQueue.positionOf(run.id),
-      }
-    }
     if (run.state === 'queued' || run.state === 'running') {
       if (jobLive(run.job_id)) return { ok: true, runId: run.id, existing: true, state: run.state }
     }
-    // 容量闸必须在写 spool/建 job 之前：队列满时明确 409，不落半成品材料。
-    if (wrapQueue && !auto) {
+    // 容量闸必须在写 spool/建 job 之前，且自动触发同样适用：队列满时明确 409，不落半成品材料。
+    // 被拒时只收掉本次 createRun 新建/重置的行——否则会留下无 spool/job 的幽灵 queued run，
+    // 采集器拿到 ok:false 会继续保留材料，下一次触发可再试（复审缺陷 B）。
+    if (wrapQueue) {
       const gate = wrapQueue.canAccept(String(sessionId))
-      if (!gate.ok) return { ok: false, reason: gate.reason || 'busy_queue_full' }
+      if (!gate.ok) {
+        const reason = gate.reason || 'busy_queue_full'
+        if (created.created || created.reset) {
+          try {
+            withDb((db) => updateRun(db, run.id, { state: 'failed', error: `queue_rejected:${reason}` }))
+          } catch { /* 日志已可见 */ }
+        }
+        state.lastSkip = { at: now(), trigger: tx, reason, runId: run.id }
+        log(`[whale-memory] wrap trigger rejected session=${String(sessionId)} reason=${reason} run=${run.id}`)
+        return { ok: false, reason }
+      }
     }
 
     let spoolPath

@@ -13,9 +13,10 @@
 - **追问召回修复**：中文自然问句此前因长片段整段匹配 + rel 分母上限 4 被 `minRel` 挡掉；本版对 episodic 意图的 CJK 长片段增加 bigram 覆盖率部分匹配（非 episodic/ASCII/标识符/IP 保持旧口径），并把「前几天/前些天」纳入回忆意图。
 - **整合与规则边界**：episode 不进入 reconcile 决策；规则仍只生成提案，`~/.dsh/rules` 不被自动改写。
 - **面板/三语/说明书**：设置新增「日常自动记忆」组（开关/成本文案/保留期/条数/模型）；三语文案与说明书同步。
+- **并发/脏库/长会话复审修复（2026-12-10）**：同会话已有内存排队项且新材料 hash 不同时，不再插入无 spool/job 的幽灵 run 并谎报已排队，改为明确 `session_queue_full`；容量闸对所有触发前置到写 spool 之前，被拒的本次 run 收为 `failed/queue_rejected:<reason>` 并进 `lastSkip`/日志；keeper `wrap` handler 把预期外异常后仍 `running/queued` 的 run 收为 `failed/exception:<msg>`（`finalize_failed` 保持原状以便 DB 恢复后重试）。脏库自愈、FTS 不一致、vector 谎报、断点续跑、同摘要 NOOP、长会话裁剪、多身份分区均复核通过。
 - 库结构无变更（schema 仍 v8）；回退：关开关即停止新增，装回 0.10.3 无需迁移。
 
-测试：`npm test` **1365 / pass 1364 / skip 1 / fail 0**（2026-12-09 实测）；新增 episode 蒸馏、append-only 落库、episodic 检索、开关编排、E2E、对抗审查修复与配置契约回归。
+测试：`npm test` **1369 / pass 1368 / skip 1 / fail 0**（2026-12-10 实测）；新增 episode 蒸馏、append-only 落库、episodic 检索、开关编排、E2E、对抗审查修复、配置契约与并发/容量复审回归。
 
 ## 0.10.3 — 2026-12-09（对抗审查修复：成本闸/候选额度/观测）
 

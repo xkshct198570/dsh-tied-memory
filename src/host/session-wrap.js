@@ -303,6 +303,24 @@ export function installSessionWrap(ctx, {
         const runId = Number(payload?.runId)
         try {
           return await execute(payload, api)
+        } catch (err) {
+          // 预期外异常（阶段代码/DB 抖动的非 finalize 路径）不能让 run 停在 running/queued：
+          // keeper 只负责重排 job，run 会永远显示 running，重启对账还会反复重排（复审缺陷 C）。
+          // 只收口仍在进行中的行；已终态（failed/skipped/done）一律不动。
+          // 终态落库本身失败（finalize_failed:*）必须保持 run 原状 + spool 保留，交给 keeper 退避重试；
+          // 把它收成 failed 会让“DB 恢复后重试成功”的既有 P1 语义失效。
+          const finalizeFailed = /^finalize_failed:/.test(String(err?.message || err))
+          if (Number.isInteger(runId) && !finalizeFailed) {
+            try {
+              const cur = withDb((db) => getRun(db, runId))
+              if (cur && (cur.state === 'running' || cur.state === 'queued')) {
+                finalize(runId, 'failed', { error: `exception:${String(err?.message || err).slice(0, 180)}` })
+              }
+            } catch (err2) {
+              log(`[whale-memory] wrap failure settle skipped run=${runId}: ${err2?.message || err2}`)
+            }
+          }
+          throw err
         } finally {
           // 无论终态如何都出队并推进下一条（失败已由 execute/finalize 落失败态）。
           if (Number.isInteger(runId)) wrapQueue.removeByRun(runId)

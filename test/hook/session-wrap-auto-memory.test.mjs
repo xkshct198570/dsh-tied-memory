@@ -93,9 +93,9 @@ function llmOf(payload) {
   }
 }
 
-function setup(t, { autoEnabled = false, llm = null } = {}) {
+function setup(t, { autoEnabled = false, llm = null, wrapOverrides = {} } = {}) {
   const { dir, db } = fresh(t)
-  const config = configOf(dir, { autoEnabled })
+  const config = configOf(dir, { autoEnabled, wrap: wrapOverrides })
   const backend = fakeBackend(db, dir)
   const keeper = fakeKeeper(db)
   const captureRef = { current: { advance() {}, listSessions() { return [] } } }
@@ -306,4 +306,103 @@ test('显式收尾不产 episode：开关关时 episode 在蒸馏校验层被丢
   const run = getRun(s.db, out.runId)
   assert.equal(run.state, 'skipped')
   assert.equal(s.db.prepare("SELECT count(*) AS n FROM nodes WHERE origin='auto-memory'").get().n, 0)
+})
+
+// ---- 并发/容量复审回归（2026-12-10 S8） ----
+
+test('并发：同会话仍有排队项时收到不同材料 → session_queue_full 且不建幽灵 run', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE) })
+  const now = Date.now() / 1000
+  // 另一个 wrap job 占住 pump，第一份材料只能停在内存队列（还没开跑）。
+  s.db.prepare(`INSERT INTO jobs (kind,state,attempts,payload,created_at,updated_at)
+    VALUES ('wrap','running',1,'{}',?,?)`).run(now, now)
+  const first = await s.wrap.onTrigger({
+    sessionId: 's-auto', trigger: 'manual', material: MATERIAL, identity: IDENT,
+    header: { id: 's-auto', cwd: '/w' }, hash: 'hash-A', now,
+  })
+  assert.equal(first.ok, true)
+  assert.equal(first.queued, true)
+
+  const second = await s.wrap.onTrigger({
+    sessionId: 's-auto', trigger: 'disposed', material: { ...MATERIAL, seqTo: 9 }, identity: IDENT,
+    header: { id: 's-auto', cwd: '/w' }, hash: 'hash-B', now: now + 1,
+  })
+  assert.equal(second.ok, false, '被拒的触发不得假装已排队')
+  assert.equal(second.reason, 'session_queue_full')
+  const runs = s.db.prepare('SELECT id,material_hash,state FROM wrap_runs ORDER BY id').all()
+  assert.equal(runs.length, 1, '不得为被拒材料插一条无 spool/job 的 run')
+  assert.equal(runs[0].material_hash, 'hash-A')
+  assert.deepEqual(readdirSync(join(s.dir, 'spool/session-wrap')), [`run-${first.runId}-hash-A.json`])
+  assert.equal(s.wrap.status().lastSkip.reason, 'session_queue_full')
+})
+
+test('并发：队列满拒绝 → run 收为 failed/queue_rejected，不写 spool，lastSkip 可见', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE), wrapOverrides: { maxQueued: 1 } })
+  const now = Date.now() / 1000
+  s.db.prepare(`INSERT INTO jobs (kind,state,attempts,payload,created_at,updated_at)
+    VALUES ('wrap','running',1,'{}',?,?)`).run(now, now)
+  const first = await s.wrap.onTrigger({
+    sessionId: 's-one', trigger: 'manual', material: MATERIAL, identity: IDENT,
+    header: { id: 's-one', cwd: '/w' }, hash: 'hash-1', now,
+  })
+  assert.equal(first.queued, true)
+  const second = await s.wrap.onTrigger({
+    sessionId: 's-two', trigger: 'manual', material: MATERIAL, identity: IDENT,
+    header: { id: 's-two', cwd: '/w' }, hash: 'hash-2', now,
+  })
+  assert.equal(second.ok, false)
+  assert.equal(second.reason, 'busy_queue_full')
+  const rejected = s.db.prepare("SELECT id,state,error FROM wrap_runs WHERE session_id='s-two'").get()
+  assert.ok(rejected, '被拒的 run 行必须存在（可判定失败，不是幽灵 queued）')
+  assert.equal(rejected.state, 'failed')
+  assert.equal(rejected.error, 'queue_rejected:busy_queue_full')
+  assert.deepEqual(readdirSync(join(s.dir, 'spool/session-wrap')), [`run-${first.runId}-hash-1.json`], '被拒材料不得先落 spool')
+  assert.equal(s.wrap.status().lastSkip.reason, 'busy_queue_full')
+})
+
+test('并发：自动触发撞队列满 → 同样收口 failed/queue_rejected，不写 spool', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE), wrapOverrides: { maxQueued: 1 } })
+  const now = Date.now() / 1000
+  s.db.prepare(`INSERT INTO jobs (kind,state,attempts,payload,created_at,updated_at)
+    VALUES ('wrap','running',1,'{}',?,?)`).run(now, now)
+  await s.wrap.onTrigger({
+    sessionId: 's-one', trigger: 'manual', material: MATERIAL, identity: IDENT,
+    header: { id: 's-one', cwd: '/w' }, hash: 'hash-1', now,
+  })
+  const auto = await s.wrap.onTrigger({
+    sessionId: 's-two', trigger: 'disposed', material: MATERIAL, identity: IDENT,
+    header: { id: 's-two', cwd: '/w' }, hash: 'hash-2', now,
+  })
+  assert.equal(auto.ok, false)
+  assert.equal(auto.reason, 'busy_queue_full')
+  const rejected = s.db.prepare("SELECT id,state,error FROM wrap_runs WHERE session_id='s-two'").get()
+  assert.equal(rejected.state, 'failed')
+  assert.equal(rejected.error, 'queue_rejected:busy_queue_full')
+  assert.equal(existsSync(join(s.dir, 'spool/session-wrap', `run-${rejected.id}-hash-2.json`)), false, '自动触发也不得先写 spool')
+})
+
+test('并发：execute 抛预期外异常 → run 收口 failed（不停在 queued/running）', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE) })
+  const now = Date.now() / 1000
+  const out = await s.wrap.onTrigger({
+    sessionId: 's-auto', trigger: 'disposed', material: MATERIAL, identity: IDENT,
+    header: { id: 's-auto', cwd: '/w' }, hash: 'hash-E', now,
+  })
+  assert.equal(out.ok, true)
+  const job = s.keeper.jobs.filter((item) => item.kind === 'wrap' && item.payload.runId === out.runId).at(-1)
+  assert.ok(job)
+  // 让 execute 在读配置时抛错（发生在 markRunAttempt 之前，run 仍是 queued）。
+  const realWrap = s.config.wrap
+  Object.defineProperty(s.config, 'wrap', {
+    configurable: true,
+    get() { throw new Error('boom_cfg') },
+  })
+  await assert.rejects(
+    () => s.keeper.handlers.get('wrap')(job.payload, { jobId: job.id, log: () => {}, now: () => Date.now() / 1000 }),
+    /boom_cfg/,
+  )
+  Object.defineProperty(s.config, 'wrap', { configurable: true, writable: true, value: realWrap })
+  const run = getRun(s.db, out.runId)
+  assert.equal(run.state, 'failed', '预期外异常不得把 run 留在 queued/running')
+  assert.match(run.error, /^exception:boom_cfg/)
 })
