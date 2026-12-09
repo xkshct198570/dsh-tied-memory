@@ -336,13 +336,21 @@ export function installDefaultHandlers(keeper, deps) {
       episodesArchived = store.withDb((db) => {
         db.exec('BEGIN IMMEDIATE')
         try {
+          // 先按身份分区聚合，审计行带 user/role/workspace：跨身份归档仍可逐分区追溯。
+          const parts = db.prepare(`SELECT user_id, role_id, workspace, count(*) AS n FROM nodes
+            WHERE status='active' AND origin='auto-memory' AND created_at < ?
+            GROUP BY user_id, role_id, workspace`).all(cutoff)
           const info = db.prepare(`UPDATE nodes SET status='archived', updated_at=?
             WHERE status='active' AND origin='auto-memory' AND created_at < ?`).run(ts, cutoff)
           const archived = Number(info?.changes || 0)
-          if (archived > 0) {
-            db.prepare(`INSERT INTO writes (ts,trace_id,action,node_id,reason,mode)
-              VALUES (?,?,'ARCHIVE',NULL,?,'auto')`).run(
-              ts, '', `auto_memory_retention; days=${auto.retentionDays}; cutoff=${cutoff}; archived=${archived}`,
+          const audit = db.prepare(`INSERT INTO writes
+            (ts,trace_id,action,node_id,reason,mode,user_id,role_id,workspace)
+            VALUES (?,?,'ARCHIVE',NULL,?,'auto',?,?,?)`)
+          for (const part of parts) {
+            audit.run(
+              ts, '',
+              `auto_memory_retention; days=${auto.retentionDays}; cutoff=${cutoff}; archived=${Number(part.n || 0)}`,
+              String(part.user_id ?? ''), String(part.role_id ?? ''), String(part.workspace ?? ''),
             )
           }
           db.exec('COMMIT')

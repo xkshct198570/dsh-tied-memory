@@ -211,6 +211,46 @@ test('wrap.enabled=false：autoMemory 打开也不触发（依赖收尾总开关
   assert.equal(s.db.prepare('SELECT count(*) AS n FROM wrap_runs').get().n, 0)
 })
 
+test('开关开 + 显式收尾：不产 episode（episode 只属于自动触发）', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE) })
+  const out = await queue(s, { trigger: 'explicit' })
+  assert.equal(out.ok, true, JSON.stringify(out))
+  const result = await runQueued(s, out)
+  assert.equal(result.skipped, 'no_items', JSON.stringify(result))
+  assert.equal(s.db.prepare("SELECT count(*) AS n FROM nodes WHERE origin='auto-memory'").get().n, 0)
+})
+
+test('autoMemory.model 非空时覆盖 wrap.model（自动触发一路）', async (t) => {
+  const seen = []
+  const llm = {
+    async *stream({ model }) {
+      seen.push(model)
+      yield { type: 'text-delta', text: JSON.stringify(EPISODE) }
+    },
+  }
+  const s = setup(t, { autoEnabled: true, llm })
+  s.config.wrap.model = 'wrap-model'
+  s.config.autoMemory.model = 'daily-model'
+  const out = await queue(s)
+  await runQueued(s, out)
+  assert.deepEqual(seen, ['daily-model'])
+  assert.equal(s.db.prepare("SELECT count(*) AS n FROM nodes WHERE origin='auto-memory'").get().n, 1)
+})
+
+test('disposed 忙时排队的 run 不会被队列守护误标 session_disposed', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE) })
+  // 让启动对账定时器先跑完（默认 1.5s），否则它会按设计清空队列。
+  await new Promise((resolve) => setTimeout(resolve, 1700))
+  s.db.prepare(`INSERT INTO jobs (kind,state,attempts,payload,created_at,updated_at)
+    VALUES ('wrap','running',1,'{}',?,?)`).run(Date.now() / 1000, Date.now() / 1000)
+  const out = await queue(s)
+  assert.equal(out.state, 'queued')
+  // 队列守护 2s 一跳：disposed 会话已不在 capture 表里，但不得因此被清掉。
+  await new Promise((resolve) => setTimeout(resolve, 2400))
+  const run = getRun(s.db, out.runId)
+  assert.equal(run.state, 'queued', `排队项被误清：${run.error}`)
+})
+
 test('规则仍只 proposal：rules 目录字节不变、panel 待确认可见', async (t) => {
   const rulesDir = join(mkdtempSync(join(tmpdir(), 'whale-rules-')), 'rules')
   t.after(() => rmSync(rulesDir, { recursive: true, force: true }))

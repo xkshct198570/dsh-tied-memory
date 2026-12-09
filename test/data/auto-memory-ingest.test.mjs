@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { openDb, closeDb } from '../../src/core/db.js'
 import { createRun, getRun } from '../../src/core/wrap-runs.js'
 import { processEvent } from '../../src/core/writer.js'
+import { contentHash, bigrams } from '../../src/core/tokenize.js'
 import { createRoutes } from '../../src/host/routes.js'
 import { dispatchPhase, AUTO_MEMORY_ORIGIN } from '../../src/host/session-wrap/dispatch.js'
 import { ingestPolicyOf } from '../../src/shared/ingest-policy.js'
@@ -59,7 +60,7 @@ async function dispatchOne({ db, backend, config, item, identity = IDENT }) {
   const out = await dispatchPhase({
     items: [item],
     distilled: { items: [item], dropped: [] },
-    spool: { identity, sessionId: 's1' },
+    spool: { identity, sessionId: 's1', trigger: 'disposed' },
     runId: run.id,
     config,
     backend,
@@ -139,6 +140,26 @@ test('append-only：相似既有记忆不被改写，episode 另起一行；同�
   const second = await write(EPISODE_TEXT, 'wrap:2')
   assert.equal(second.action, 'NOOP', '同文 episode 只记 NOOP')
   assert.equal(db.prepare("SELECT count(*) AS n FROM nodes WHERE origin='auto-memory'").get().n, 1)
+})
+
+test('append-only：同文命中低来源既有节点时也只 NOOP，不升级 source/updated_at', async (t) => {
+  const { db } = fresh(t)
+  const ts = Date.now() / 1000 - 1000
+  db.prepare(`INSERT INTO nodes (id,text,text_hash,text_bigrams,level,memory_type,source,status,
+    role_id,user_id,workspace,tags,context_note,weight,pinned,hits,vector_state,origin,created_at,updated_at)
+    VALUES ('n-import',?,?,?,'normal','semantic','import','active','',?,?,'[]','',1,0,0,'none','panel',?,?)`)
+    .run(EPISODE_TEXT.replace(/，/g, ','), contentHash(EPISODE_TEXT.replace(/，/g, ',')), bigrams(EPISODE_TEXT.replace(/，/g, ',')), IDENT.userId, IDENT.workspace, ts, ts)
+  const backend = fakeBackend(db)
+  const res = await backend.write({
+    text: EPISODE_TEXT, level: 'important', memory_type: 'episodic', source: 'self', tags: ['auto-memory'],
+    origin: AUTO_MEMORY_ORIGIN, traceId: 'wrap:1', identity: IDENT, layer: 'fact',
+    ingestPolicy: { ...INGEST, episode: true, confidence: 0.9 },
+  })
+  assert.equal(res.action, 'NOOP', JSON.stringify(res))
+  const row = db.prepare("SELECT source,updated_at FROM nodes WHERE id='n-import'").get()
+  assert.equal(row.source, 'import', '不得把既有节点 source 升级成 self')
+  assert.equal(row.updated_at, ts, '不得刷新既有节点 updated_at')
+  assert.equal(db.prepare("SELECT count(*) AS n FROM nodes WHERE origin='auto-memory'").get().n, 0)
 })
 
 test('external：ingestPolicy 的公开构造器不带 episode；/write 路由不转发策略', async (t) => {

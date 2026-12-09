@@ -75,6 +75,8 @@ export async function dispatchPhase({
   const rulesEnabled = bool(config?.rules?.enabled, true)
   // 开关在**落库时**现取：排队期间用户关掉 autoMemory，已排队的 run 也不得再写 episode。
   const auto = autoMemoryOf(config)
+  // 只有 idle/disposed 自动触发才产 episode；显式/手动收尾即使开关开着也不写（两书验收 1）。
+  const autoTriggered = auto.enabled && (String(spool.trigger) === 'idle' || String(spool.trigger) === 'disposed')
   const failures = []
   const list = Array.isArray(items) ? items : []
   for (let i = 0; i < list.length; i += 1) {
@@ -110,9 +112,11 @@ export async function dispatchPhase({
         }
       }
     } else if (item.kind === 'episode') {
-      // episode 只在开关开启时落库；关闭后即使断点里已有 episode 也不补写。
+      // episode 只在开关开启且自动触发时落库；关闭/显式收尾时即使断点里已有 episode 也不补写。
       if (!auto.enabled) {
         list[i] = { ...item, status: 'skipped:auto_memory_disabled' }
+      } else if (!autoTriggered) {
+        list[i] = { ...item, status: 'skipped:not_auto_trigger' }
       } else if (!writeEnabled) {
         list[i] = { ...item, status: 'skipped:write_disabled' }
       } else {

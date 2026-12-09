@@ -225,6 +225,18 @@ test('disposed 无显式意图 → disposed 触发；关闭开关则不触发', 
   assert.equal(off.triggers.length, 0)
 })
 
+test('空闲 tick：终态 existing（failed/done）不虚报触发数', async () => {
+  const { handlers, capture, tickClock } = install({
+    onTrigger: async () => ({ ok: true, existing: true, done: false, state: 'failed' }),
+  })
+  const s = session('terminal')
+  handlers.get('session/event')(s, ev(1, 'user/message', userMsg('终态材料')))
+  tickClock(11 * 60_000)
+  const out = await capture.tick()
+  assert.equal(out.triggered, 0)
+  assert.equal(out.skipped.includes('terminal_existing'), true)
+})
+
 test('onTrigger 失败不推进去重：下一 tick 仍可重试同一材料', async () => {
   const { handlers, triggers, capture, tickClock } = install({
     onTrigger: async (input) => { triggers.push(input); return { ok: false, reason: 'db_error' } },

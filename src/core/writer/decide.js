@@ -117,8 +117,7 @@ export function normalizeIdentity(identity) {
 }
 
 // 本地自然日零点：单一实现已下沉到 shared/day-stamp.js（host 读取“今日”时不得 import core 内部）。
-import { dayStartSecond as startOfDay } from '../../shared/day-stamp.js'
-export { startOfDay }
+import { dayStartSecond } from '../../shared/day-stamp.js'
 
 /**
  * 槽位抽取：只认四类可机械对比的值，避免把"任意数字"都当事实。
@@ -445,7 +444,7 @@ function decideByRules(db, event, opts = {}) {
   // 3. 当日配额（NOOP/REJECT 不占额度：它们没有产生新事实；SPLIT 是导入迁移记账，不算当日新增）
   // 只数“改变长期记忆”的动作：ADD/MERGE/SUPERSEDE；面板 EDIT、人工 ARCHIVE、巩固 CONSOLIDATE、
   // 影子 CANDIDATE/REVIEW 都不产生新事实，旧口径把它们也计入会把当日新写入提前挡死（审计 P2-F3）。
-  const since = startOfDay(now())
+  const since = dayStartSecond(now())
   const used = Number(db.prepare(
     "SELECT count(*) AS n FROM writes WHERE ts>=? AND user_id=? AND role_id=? AND workspace=? AND action IN ('ADD','MERGE','SUPERSEDE')",
   ).get(since, ident.userId, ident.roleId, ident.workspace)?.n || 0)
@@ -492,6 +491,14 @@ function decideByRules(db, event, opts = {}) {
       AND status='active' AND (origin IS NULL OR origin NOT LIKE 'rule:%') LIMIT 1`,
   ).get(hash, ident.userId, ident.roleId, ident.workspace)
   if (dup) {
+    // appendOnly（autoMemory episode）同文只记 NOOP：即使既有节点 source 较低，
+    // 也不得把它的 source/updated_at 升级成 self（那会把“不改写既有记忆”变成空话）。
+    if (options.appendOnly) {
+      return {
+        action: 'NOOP', reason: 'duplicate', targetId: String(dup.id),
+        beforeText: String(dup.text ?? ''), afterText: text, mode: options.mode,
+      }
+    }
     const incoming = mapSource(event?.source)
     if (sourceRank(incoming) > sourceRank(dup.source)) {
       // 内容相同、来源更可信：只改 source 与 updated_at（正文/双时态不动），审计记 MERGE/source_upgrade。

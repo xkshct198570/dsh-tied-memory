@@ -298,7 +298,9 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     // 入内存队列；真正踢 keeper 由 pumpQueue 决定（队首且无 wrap job 在跑）。
     let position = null
     if (wrapQueue) {
-      const queued = wrapQueue.enqueue({ sessionId: String(sessionId), runId: run.id, materialHash: hash, at: Date.now() })
+      const queued = wrapQueue.enqueue({
+        sessionId: String(sessionId), runId: run.id, materialHash: hash, trigger: tx, at: Date.now(),
+      })
       if (!queued.ok) {
         try { withDb((db) => updateRun(db, run.id, { state: 'failed', error: `queue_rejected:${queued.reason || 'unknown'}` })) } catch { /* 日志已可见 */ }
         return { ok: false, reason: queued.reason || 'busy_queue_full' }

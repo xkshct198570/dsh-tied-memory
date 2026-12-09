@@ -269,30 +269,33 @@ export const queryApi = {
       diffusion: q?.diffusion, minConf: q?.minConf,
     }, signal)
     let searched = Array.isArray(result?.hits) ? result.hits : []
+    // 等级过滤必须在预算裁剪之前：先砍掉不该注入的层级，再让预算决定注入多少条。
+    // 空数组是显式"一个等级都不要"（面板全不勾），不是"不过滤"；不传才是不过滤。
+    const levels = Array.isArray(q?.injectLevels) ? new Set(q.injectLevels.map((x) => String(x))) : null
+    let allowed = levels ? searched.filter((h) => levels.has(String(h?.level ?? ''))) : searched
     /**
      * 回忆型追问的兜底（0.10.4）：日常自动记忆的摘要是模型写的，关键词可能不如提问丰富；
-     * 当默认门槛（≤0.34）下零命中时，放宽到 0.2 再查一次，只收 memory_type=episodic 的节点。
-     * 边界：只在 episodic 意图、用户没有把门槛调高（≤0.34）、且零命中时触发；不做新数据源。
+     * 当默认门槛（≤0.34）下**没有可注入命中**（含被等级过滤光）时，放宽到 0.2 再查一次，
+     * 只收 memory_type=episodic 的节点。边界：只在 episodic 意图、用户没把门槛调高、不做新数据源。
      */
     let relaxed = false
     const rawMinRel = Number(q?.minRel)
     const userMinRel = Number.isFinite(rawMinRel) ? rawMinRel : 0.34
-    if (budget.intent === 'episodic' && searched.length === 0 && userMinRel <= 0.34 + 1e-9) {
+    if (budget.intent === 'episodic' && allowed.length === 0 && userMinRel <= 0.34 + 1e-9) {
       const retry = await this.search({
         query: q?.query, limit: budget.maxHits, identity: q?.identity, minRel: 0.2,
         diffusion: q?.diffusion, minConf: q?.minConf,
       }, signal)
       const episodes = (Array.isArray(retry?.hits) ? retry.hits : []).filter((h) => String(h?.type || '') === 'episodic')
-      if (episodes.length > 0) {
+      const nextAllowed = levels ? episodes.filter((h) => levels.has(String(h?.level ?? ''))) : episodes
+      // 只认「放宽后真的可注入」：层级被用户关掉时 relaxed=false，日志不谎报。
+      if (nextAllowed.length > 0) {
         searched = episodes
+        allowed = nextAllowed
         relaxed = true
-        this.log(`[whale-memory] recall episodic relaxed hits=${episodes.length}`)
+        this.log(`[whale-memory] recall episodic relaxed hits=${nextAllowed.length}`)
       }
     }
-    // 等级过滤必须在预算裁剪之前：先砍掉不该注入的层级，再让预算决定注入多少条。
-    // 空数组是显式"一个等级都不要"（面板全不勾），不是"不过滤"；不传才是不过滤。
-    const levels = Array.isArray(q?.injectLevels) ? new Set(q.injectLevels.map((x) => String(x))) : null
-    const allowed = levels ? searched.filter((h) => levels.has(String(h?.level ?? ''))) : searched
     const trimmed = trimHits(allowed, budget)
     const hits = trimmed.hits
     const showSources = q?.showSources !== false

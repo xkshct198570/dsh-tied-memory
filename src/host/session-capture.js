@@ -423,7 +423,9 @@ export function installSessionCapture(ctx, {
       if (rec.openTurns.size > 0 || rec.groups.length === 0) continue
       if (now() - rec.lastActivity < idleMs) continue
       const out = await flushSnapshot(rec, 'idle')
-      if (out?.ok) triggered += 1
+      // 只有真的排进队列才算“触发”；终态 existing（done/failed）不得虚报触发数。
+      if (out?.ok && out.done !== true && out.state !== 'failed' && out.state !== 'skipped') triggered += 1
+      else if (out?.ok) skipped.push(out.state === 'done' ? 'already_done' : 'terminal_existing')
       else if (out?.reason && out.reason !== 'same_material') skipped.push(out.reason)
     }
     if (skipped.length) lastSkip = { at: now(), reasons: [...new Set(skipped)] }

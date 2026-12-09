@@ -31,6 +31,8 @@ const RULE_MARKERS = /以后都|必须|禁止|不得|别再|一定要|记成铁�
 /** 代码围栏（模型很爱加，直接判坏 JSON 会让整轮白跑）。 */
 const FENCE_HEAD = /^```(?:json)?\s*/i
 const FENCE_TAIL = /\s*```$/
+/** episode 日期判据：YYYY-MM-DD / YYYY/M/D / YYYY年M月D日（只用于补日期，不做严格日历校验）。 */
+const EPISODE_DATE_RE = /\d{4}[-/年]\d{1,2}[-/月]\d{1,2}/
 
 /**
  * 构造蒸馏提示词。
@@ -166,12 +168,13 @@ export function normalizeEvidence(text) {
  * @param {Array<object>} items parseDistillOutput 的 items（也可直接吃模型原文里的对象）
  * @param {{turns?: Array<object>}|object} material 本次蒸馏的素材
  * @param {{maxItems?: number, maxItemChars?: number, evidenceMinChars?: number,
- *   maxEpisodes?: number, summary?: string}} [options] maxEpisodes=0 时 episode 一律丢弃
+ *   maxEpisodes?: number, date?: string, summary?: string}} [options]
+ *   maxEpisodes=0 时 episode 一律丢弃；date=本次运行日期，episode 缺日期时补上前缀
  * @returns {{items: Array<{kind: string, text: string, evidence: string, confidence: number,
  *   tags: string[], evidenceNorm: string}>, dropped: Array<{text: string, reason: string}>, summary: string}}
  */
 export function validateDistillItems(items, material, {
-  maxItems = 8, maxItemChars = 200, evidenceMinChars = 4, maxEpisodes = 0, summary = '',
+  maxItems = 8, maxItemChars = 200, evidenceMinChars = 4, maxEpisodes = 0, date = '', summary = '',
 } = {}) {
   const list = Array.isArray(items) ? items : []
   const itemLimit = Number.isFinite(maxItems) && maxItems > 0 ? Math.floor(maxItems) : 8
@@ -180,6 +183,7 @@ export function validateDistillItems(items, material, {
     ? Math.floor(evidenceMinChars)
     : 4
   const episodeLimit = Number.isFinite(maxEpisodes) && maxEpisodes > 0 ? Math.floor(maxEpisodes) : 0
+  const datePrefix = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? String(date) : ''
   const materialNorm = normalizeEvidence(materialText(material))
   const kept = []
   const keptNorms = []
@@ -188,8 +192,8 @@ export function validateDistillItems(items, material, {
 
   for (const item of list) {
     if (!item || typeof item !== 'object') continue
-    const text = cleanItemText(item.text)
-    const textChars = Array.from(text).length
+    let text = cleanItemText(item.text)
+    let textChars = Array.from(text).length
     if (textChars === 0) {
       // 剥离主观前缀后为空：dropped 里保留原始文本，否则「为什么丢了」无从追溯。
       const original = String(item.text ?? '').replace(/[\s\u3000]+/gu, ' ').trim()
@@ -217,6 +221,11 @@ export function validateDistillItems(items, material, {
     if (kind === 'episode') {
       if (episodeLimit <= 0) { dropped.push({ text, reason: 'episode_disabled' }); continue }
       if (keptEpisodes >= episodeLimit) { dropped.push({ text, reason: 'over_episode_limit' }); continue }
+      // 日期是「几天后追问」的语义锚点：模型漏写时用它自己的运行日期补前缀，不因此丢弃整条。
+      if (datePrefix && !EPISODE_DATE_RE.test(text)) {
+        text = Array.from(`${datePrefix} ${text}`).slice(0, textLimit).join('')
+        textChars = Array.from(text).length
+      }
     }
 
     const norm = normalizeText(text)

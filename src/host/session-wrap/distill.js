@@ -84,18 +84,22 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
     return { skipped: 'no_model' }
   }
   const auto = cfg.autoMemory || { enabled: false, maxPerRun: 0 }
+  // autoMemory.model 非空时只作用于自动触发的这一路；显式/手动收尾仍用 wrap.model。
+  // 否则面板里的「蒸馏模型」是死开关，用户以为换了便宜模型却继续走推理模型。
+  const autoTriggered = auto.enabled && (spool.trigger === 'idle' || spool.trigger === 'disposed')
+  const modelOverride = autoTriggered && auto.model ? auto.model : cfg.model
   const prompt = buildDistillPrompt(
     { turns: spool.material.turns },
     {
       maxItems: cfg.maxItems,
       maxChars: cfg.maxMaterialChars,
-      // 关闭时 0：显式收尾提示词保持与旧版逐字兼容，不诱导模型产出 episode。
-      maxEpisodes: auto.enabled ? auto.maxPerRun : 0,
+      // 显式/手动收尾不产 episode（与两书验收一致）：只有 idle/disposed 自动触发才开。
+      maxEpisodes: autoTriggered ? auto.maxPerRun : 0,
       date: cfg.today || '',
     },
   )
   const got = await collectModelText(llm, selection, prompt, {
-    modelOverride: cfg.model, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
+    modelOverride, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
   })
   if (!got.ok) {
     if (got.reason === 'no_model') {
@@ -108,9 +112,9 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
   let parsed = parseDistillOutput(got.text)
   if (!parsed.ok) {
     // 失败可见：只记模型/长度/推理字数，不记输出正文（报告与日志无原文是硬约束）。
-    log(`[whale-memory] wrap run=${runId} distill bad_json attempt=1 model=${String(cfg.provider || selection?.provider || '-')}/${String(cfg.model || selection?.model || '-')} textLen=${got.text.length} reasoning=${got.reasoningChars || 0}${(got.reasoningChars || 0) > got.text.length ? ' (reasoning dominates: 建议 wrap.provider/model 换非推理模型)' : ''}`)
+    log(`[whale-memory] wrap run=${runId} distill bad_json attempt=1 model=${String(cfg.provider || selection?.provider || '-')}/${String(modelOverride || selection?.model || '-')} textLen=${got.text.length} reasoning=${got.reasoningChars || 0}${(got.reasoningChars || 0) > got.text.length ? ' (reasoning dominates: 建议 wrap.provider/model 换非推理模型)' : ''}`)
     const retry = await collectModelText(llm, selection, distillRetryPrompt(prompt), {
-      modelOverride: cfg.model, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
+      modelOverride, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
     })
     if (retry.ok) {
       parsed = parseDistillOutput(retry.text)
@@ -127,7 +131,8 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
   }
   const validated = validateDistillItems(parsed.items, { turns: spool.material.turns }, {
     maxItems: cfg.maxItems,
-    maxEpisodes: auto.enabled ? auto.maxPerRun : 0,
+    maxEpisodes: autoTriggered ? auto.maxPerRun : 0,
+    date: cfg.today || '',
   })
   const summary = clampSummary(parsed.summary)
   distilled = {

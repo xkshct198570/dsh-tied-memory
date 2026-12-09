@@ -64,6 +64,21 @@ test('校验：episode 仍要逐字证据；超过 maxEpisodes 截断', () => {
   assert.ok(reasons.includes('evidence_not_found'), JSON.stringify(reasons))
 })
 
+test('校验：episode 缺日期时用运行日期补前缀；已有日期不改写', () => {
+  const missing = validateDistillItems(
+    [{ kind: 'episode', text: '评审合同文档，发现严重问题', evidence: '缺少违约罚则', confidence: 0.9 }],
+    MATERIAL,
+    { maxEpisodes: 1, date: '2026-12-09' },
+  )
+  assert.equal(missing.items[0].text, '2026-12-09 评审合同文档，发现严重问题')
+  const present = validateDistillItems(
+    [{ kind: 'episode', text: '2026-12-08 评审合同文档，发现严重问题', evidence: '缺少违约罚则', confidence: 0.9 }],
+    MATERIAL,
+    { maxEpisodes: 1, date: '2026-12-09' },
+  )
+  assert.equal(present.items[0].text, '2026-12-08 评审合同文档，发现严重问题', '已有日期不得被运行日期覆盖')
+})
+
 test('校验：episode 与普通条目共享全局 maxItems，且超长丢弃', () => {
   const items = [
     { kind: 'episode', text: '评审合同文档，发现严重问题', evidence: '缺少违约罚则' },

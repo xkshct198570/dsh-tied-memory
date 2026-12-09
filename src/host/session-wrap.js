@@ -397,7 +397,7 @@ export function installSessionWrap(ctx, {
       latest = withDb((db) => latestRun(db, { identity }))
       today = withDb((db) => countRunsToday(db, now(), { triggers: ['idle', 'disposed'] }))
       episodesToday = withDb((db) => Number(db.prepare(
-        `SELECT count(*) AS n FROM nodes WHERE origin='auto-memory' AND created_at>=?${scoped.sql}`,
+        `SELECT count(*) AS n FROM nodes WHERE origin='auto-memory' AND status='active' AND created_at>=?${scoped.sql}`,
       ).get(dayStartSecond(now()), ...scoped.params)?.n || 0))
       rows = withDb((db) => db.prepare(`SELECT id,state,trigger,created_at,updated_at,error,candidates,rule_proposals,open_loops
         FROM wrap_runs${scopedWhere} ORDER BY id DESC LIMIT 5`).all(...scoped.params)).map((row) => ({
@@ -515,7 +515,10 @@ export function installSessionWrap(ctx, {
       try {
         const removed = wrapQueue.sweep({
           now: Date.now(),
-          disposed: (sid) => {
+          disposed: (sid, entry) => {
+            // disposed 触发的会话在入队前已被采集器删除（一次性事件）：不能拿 sessions 表判它失效，
+            // 否则忙时排队的 run 会在 2 秒内被队列守护误标 session_disposed，材料白丢。
+            if (entry && entry.trigger === 'disposed') return false
             const capture = captureRef?.current
             const list = capture && typeof capture.listSessions === 'function' ? capture.listSessions() : null
             return Array.isArray(list) ? !list.some((item) => item.sessionId === sid) : false

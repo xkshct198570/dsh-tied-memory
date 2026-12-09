@@ -162,6 +162,48 @@ test('E2E：摘要关键词不足（无「严重/问题」）时，回忆追问�
   assert.match(recall.prefix, /付款条款缺少违约罚则/)
 })
 
+test('E2E：普通记忆命中但被注入层级滤光时，episodic 兜底仍能召回日常记忆', async (t) => {
+  const s = await setup(t)
+  s.backend.withDb((db) => {
+    const ts = Date.now() / 1000
+    const insert = (id, text, level, type, origin) => db.prepare(`INSERT INTO nodes
+      (id,text,text_hash,text_bigrams,level,memory_type,source,status,role_id,user_id,workspace,tags,
+       context_note,weight,pinned,layer,hits,vector_state,origin,created_at,updated_at)
+      VALUES (?,?,?,?,?,?,'self','active','',?,?,'[]','',1,0,'fact',0,'none',?,?,?)`).run(
+      id, text, contentHash(text), bigrams(text), level, type, IDENT.userId, IDENT.workspace, origin, ts, ts,
+    )
+    insert('n-normal', '文档严重问题记录：合同文档严重问题已处理', 'normal', 'semantic', 'panel')
+    insert('n-poor', '2026-12-09 处理《合同评审》：付款条款缺少违约罚则，属高风险问题', 'important', 'episodic', 'auto-memory')
+  })
+  const recall = await s.backend.recall({
+    query: '你记得我前几天处理的文档有发现什么严重的问题吗？',
+    identity: IDENT, maxHits: 5, charBudget: 1500, intentBudget: true,
+    minRel: 0.34, injectLevels: ['core', 'important'], showSources: false, diffusion: false,
+  })
+  assert.equal(recall.relaxed, true, JSON.stringify(recall))
+  assert.match(recall.prefix, /付款条款缺少违约罚则/)
+  assert.equal(recall.prefix.includes('严重问题记录'), false, '被层级滤掉的 normal 命中不得因兜底混入')
+})
+
+test('E2E：兜底后仍被注入层级滤光时不谎报 relaxed', async (t) => {
+  const s = await setup(t)
+  s.backend.withDb((db) => {
+    const text = '2026-12-09 处理《合同评审》：付款条款缺少违约罚则，属高风险问题'
+    const ts = Date.now() / 1000
+    db.prepare(`INSERT INTO nodes (id,text,text_hash,text_bigrams,level,memory_type,source,status,
+      role_id,user_id,workspace,tags,context_note,weight,pinned,layer,hits,vector_state,origin,created_at,updated_at)
+      VALUES ('n-poor',?,?,?, 'important','episodic','self','active','',?,?,'[]','',1,0,'fact',0,'none','auto-memory',?,?)`)
+      .run(text, contentHash(text), bigrams(text), IDENT.userId, IDENT.workspace, ts, ts)
+  })
+  const recall = await s.backend.recall({
+    query: '你记得我前几天处理的文档有发现什么严重的问题吗？',
+    identity: IDENT, maxHits: 5, charBudget: 1500, intentBudget: true,
+    minRel: 0.34, injectLevels: ['normal'], showSources: false, diffusion: false,
+  })
+  assert.equal(recall.relaxed, false)
+  assert.equal(recall.hits, 0)
+})
+
 test('E2E：同材料再次触发不重复蒸馏/不重复落库', async (t) => {
   const s = await setup(t)
   await trigger(s)
@@ -184,6 +226,12 @@ test('E2E：超过 retentionDays 的 episode 由 maintenance 归档（不物理�
   const row = s.backend.withDb((db) => db.prepare("SELECT id,status FROM nodes WHERE origin='auto-memory'").get())
   assert.equal(row.status, 'archived')
   assert.ok(s.backend.withDb((db) => db.prepare('SELECT 1 FROM nodes WHERE id=?').get(row.id)), '不得物理删')
+  const audit = s.backend.withDb((db) => db.prepare(
+    "SELECT user_id,role_id,workspace,reason FROM writes WHERE action='ARCHIVE' ORDER BY id DESC LIMIT 1",
+  ).get())
+  assert.equal(audit.user_id, IDENT.userId, '归档审计必须带身份分区')
+  assert.equal(audit.workspace, IDENT.workspace)
+  assert.match(audit.reason, /auto_memory_retention/)
 })
 
 test('E2E：retentionDays=0 时 maintenance 不归档日常记忆', async (t) => {

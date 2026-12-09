@@ -43,6 +43,8 @@ test('全默认配置下首启推荐卡真实出现（configIsDefaults 回归）
 test('Session Wrap 概览卡：真实状态渲染出状态/计数/可切会话，报告按需展示', async () => {
   const wrapStatus = {
     ok: true, supported: true, enabled: true, runsToday: 1, maxRunsPerDay: 6, jobs: 0,
+    auto: { enabled: false, idleMinutes: 10, acknowledged: false },
+    autoMemory: { enabled: true, today: 2 },
     latest: {
       id: 7, state: 'done', trigger: 'explicit', phase: 'done', attempts: 1,
       createdAt: 1763900000, updatedAt: 1763900060,
@@ -62,18 +64,27 @@ test('Session Wrap 概览卡：真实状态渲染出状态/计数/可切会话�
   assert.match(text, /overview\.wrapCandidates/, '必须显示候选计数')
   assert.match(text, /overview\.wrapReadyYes/, '必须显示可切会话结论')
   assert.match(text, /overview\.wrapShowReport/, '有报告时必须给入口')
+  assert.match(text, /overview\.wrapAutoMemory/, '概览必须显示日常自动记忆状态行')
 })
 
 test('Session Wrap 设置组与候选过滤：分组/开关真实渲染，收尾候选可筛', async () => {
-  const { slots, mount, rerender } = loadSlots(
+  const wrap = loadSlots(
     { panel: { ...DEFAULT_CONFIG.panel, tab: 'settings' } },
     { openGroups: { 'settings.groupWrap': true } },
   )
-  const settings = await mount(slots.main, { t: (key) => key, locale: 'zh' })
-  const settingsText = treeText(settings)
+  const settingsText = treeText(await wrap.mount(wrap.slots.main, { t: (key) => key, locale: 'zh' }))
   assert.match(settingsText, /settings\.groupWrap/, '设置页必须有收尾组')
   assert.match(settingsText, /settings\.wrapEnabled/, '必须有启用开关')
   assert.match(settingsText, /settings\.wrapCostNote/, '必须明确会花模型 token')
+
+  const auto = loadSlots(
+    { panel: { ...DEFAULT_CONFIG.panel, tab: 'settings' } },
+    { openGroups: { 'settings.groupAutoMemory': true } },
+  )
+  const autoText = treeText(await auto.mount(auto.slots.main, { t: (key) => key, locale: 'zh' }))
+  assert.match(autoText, /settings\.groupAutoMemory/, '设置页必须有日常自动记忆组')
+  assert.match(autoText, /settings\.autoMemoryEnabled/, '必须有日常自动记忆开关')
+  assert.match(autoText, /settings\.autoMemoryCostNote/, '必须写明每次自动收尾会花 token')
 })
 
 test('S1 空态：没有收尾记录也有引导，且 409 点击失败可见（不再“什么都没发生”）', async () => {

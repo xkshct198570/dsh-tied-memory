@@ -38,7 +38,7 @@ test('五页签 id 都在 TABS 中', () => {
   }
 })
 
-test('设置页至少 6 个分组标题键，且现有 15 组齐全', () => {
+test('设置页至少 6 个分组标题键，且现有 16 组齐全', () => {
   const groups = Object.keys(dicts.zh).filter((key) => key.startsWith('settings.group'))
   assert.ok(groups.length >= 6, `设置分组只有 ${groups.length} 个`)
   for (const group of [

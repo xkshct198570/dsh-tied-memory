@@ -31,7 +31,7 @@ export const WRAP_QUEUE_MAX_DEFAULT = 8
 export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs = WRAP_QUEUE_TIMEOUT_MS } = {}) {
   const limit = Math.max(1, Math.floor(Number(maxQueued) || WRAP_QUEUE_MAX_DEFAULT))
   const maxAge = Math.max(1000, Number(timeoutMs) || WRAP_QUEUE_TIMEOUT_MS)
-  /** @type {Map<string, {sessionId:string, runId:number, materialHash:string, enqueuedAt:number}>} */
+  /** @type {Map<string, {sessionId:string, runId:number, materialHash:string, trigger:string, enqueuedAt:number}>} */
   const bySession = new Map()
   /** FIFO 顺序（runId 数组）；位次=下标+1。 */
   let order = []
@@ -47,14 +47,17 @@ export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs 
     return { ok: true }
   }
 
-  const enqueue = ({ sessionId, runId, materialHash, at = Date.now() } = {}) => {
+  const enqueue = ({ sessionId, runId, materialHash, trigger = '', at = Date.now() } = {}) => {
     const sid = String(sessionId || '')
     const rid = Number(runId)
     if (!sid || !Number.isInteger(rid) || rid <= 0) return { ok: false, reason: 'invalid_entry' }
     const gate = canAccept(sid)
     if (!gate.ok) return gate
     const stamp = Number(at)
-    const entry = { sessionId: sid, runId: rid, materialHash: String(materialHash || ''), enqueuedAt: Number.isFinite(stamp) ? stamp : Date.now() }
+    const entry = {
+      sessionId: sid, runId: rid, materialHash: String(materialHash || ''),
+      trigger: String(trigger || ''), enqueuedAt: Number.isFinite(stamp) ? stamp : Date.now(),
+    }
     bySession.set(sid, entry)
     order.push(rid)
     return { ok: true, position: order.length }
@@ -89,7 +92,7 @@ export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs 
     const removed = []
     for (const [sid, entry] of [...bySession]) {
       const reason = (now - entry.enqueuedAt) > maxAge ? 'queue_timeout'
-        : (typeof disposed === 'function' && disposed(sid) ? 'session_disposed' : '')
+        : (typeof disposed === 'function' && disposed(sid, entry) ? 'session_disposed' : '')
       if (!reason) continue
       removeByRun(entry.runId)
       removed.push({ sessionId: sid, runId: entry.runId, reason })
