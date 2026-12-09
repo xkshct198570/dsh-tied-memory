@@ -97,7 +97,8 @@ export function buildWrapStatus({
     recent: Array.isArray(rows) ? rows : [],
     spool: spool || { files: 0, bytes: 0 },
     capture: capture || null,
-    // S1b 契约：auto 固定 {enabled:false,idleMinutes:0}；S2 才接配置（避免“面板勾了但没接线”）。
+    // auto = 旧「空闲自动收尾」开关投影（只 wrap.idle）；日常自动记忆是独立的 autoMemory 字段。
+    // 两者不混用同一个布尔：避免一个开关既像关掉了日常记忆、又没关。
     auto: {
       enabled: Boolean(auto?.enabled),
       idleMinutes: Number(auto?.idleMinutes || 0),

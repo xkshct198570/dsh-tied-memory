@@ -419,6 +419,7 @@ export function installSessionWrap(ctx, {
       maxRunsPerDay: wrapCfg().maxRunsPerDay,
       jobs: trigger.activeWrapJobs(),
       auto: {
+        // 只投影旧 idle 开关（面板文案「空闲自动收尾」）；autoMemory 单独投影，避免语义混用。
         enabled: wrapCfg().idle,
         idleMinutes: wrapCfg().idleMinutes,
         // 成本确认状态：面板据此显示"已开但未确认（不会触发）"而不是假装在工作。
