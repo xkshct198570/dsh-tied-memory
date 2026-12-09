@@ -924,6 +924,8 @@
   "settings.wrapMaxItemsDesc": "一次提炼最多保留多少条候选/提案。",
   "settings.wrapMaxRunsPerDay": "每日自动上限",
   "settings.wrapMaxRunsPerDayDesc": "只限制空闲/关闭触发；显式收尾是人工动作，不受此限。",
+  "settings.wrapMaxQueued": "排队上限",
+  "settings.wrapMaxQueuedDesc": "同时等待收尾的会话数上限（同一会话恒为 1）；队列在内存里，重启清空。",
   "settings.wrapIngestMode": "普通记忆入库",
   "settings.wrapIngestModeDesc": "auto：通过价值闸的普通长期记忆直接入库；review：普通长期记忆全部进审核候选（=0.7.3 回退）。「日常自动记忆」的 episode 由它自己的开关授权，不受 review 影响。",
   "settings.wrapIngestAuto": "auto（自动入库）",

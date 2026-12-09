@@ -801,3 +801,26 @@ test('S4 归纳：3 同主题候选 → 1 条合并候选 + 2 merged_into；报�
   assert.equal(text.includes('以后都必须在动库前备份，这是铁律'), false, '报告不得含素材原文')
   assert.equal(text.includes(MATERIAL.turns[0].text), false)
 })
+
+test('wrap.maxQueued 运行期生效：改配置后免重启即可放宽/收紧队列', async (t) => {
+  const s = setup(t, { overrides: { wrap: { ...configOf('/tmp').wrap, maxQueued: 1 } } })
+  const now = Date.now() / 1000
+  // 别的 wrap 正在跑：新触发只能停在内存队列。
+  s.withDb((db) => db.prepare(`INSERT INTO jobs (kind,state,attempts,payload,created_at,updated_at)
+    VALUES ('wrap','running',1,'{}',?,?)`).run(now, now))
+  const a = await s.wrap.onTrigger({ sessionId: 'q1', trigger: 'manual', material: MATERIAL, identity: { userId: 'u1' }, header: {}, hash: 'h1', now })
+  assert.equal(a.queued, true)
+  const blocked = await s.wrap.onTrigger({ sessionId: 'q2', trigger: 'manual', material: MATERIAL, identity: { userId: 'u1' }, header: {}, hash: 'h2', now })
+  assert.equal(blocked.reason, 'busy_queue_full')
+
+  s.config.wrap.maxQueued = 2
+  const relaxed = await s.wrap.onTrigger({ sessionId: 'q2', trigger: 'manual', material: MATERIAL, identity: { userId: 'u1' }, header: {}, hash: 'h2', now })
+  assert.equal(relaxed.ok, true, JSON.stringify(relaxed))
+  assert.equal(relaxed.queued, true)
+  assert.equal(s.wrap.status().queued.count, 2)
+
+  s.config.wrap.maxQueued = 1
+  const tightened = await s.wrap.onTrigger({ sessionId: 'q3', trigger: 'manual', material: MATERIAL, identity: { userId: 'u1' }, header: {}, hash: 'h3', now })
+  assert.equal(tightened.reason, 'busy_queue_full', '收紧后新触发必须被挡，已排队项不动')
+  assert.equal(s.wrap.status().queued.count, 2)
+})

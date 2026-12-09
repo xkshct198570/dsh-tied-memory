@@ -22,6 +22,7 @@ export const WRAP_QUEUE_MAX_DEFAULT = 8
  *   positionOf: (runId:number) => number|null,
  *   head: () => object|null,
  *   size: () => number,
+ *   setLimit: (next:number) => number,
  *   removeByRun: (runId:number) => boolean,
  *   removeBySession: (sessionId:string) => boolean,
  *   sweep: (opts:{now?:number, disposed?:(sessionId:string)=>boolean}) => Array<object>,
@@ -30,7 +31,7 @@ export const WRAP_QUEUE_MAX_DEFAULT = 8
  * }}
  */
 export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs = WRAP_QUEUE_TIMEOUT_MS } = {}) {
-  const limit = Math.max(1, Math.floor(Number(maxQueued) || WRAP_QUEUE_MAX_DEFAULT))
+  let limit = Math.max(1, Math.floor(Number(maxQueued) || WRAP_QUEUE_MAX_DEFAULT))
   const maxAge = Math.max(1000, Number(timeoutMs) || WRAP_QUEUE_TIMEOUT_MS)
   /** @type {Map<string, {sessionId:string, runId:number, materialHash:string, trigger:string, enqueuedAt:number}>} */
   const bySession = new Map()
@@ -40,6 +41,18 @@ export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs 
   const positionOf = (runId) => {
     const index = order.indexOf(Number(runId))
     return index < 0 ? null : index + 1
+  }
+
+  /**
+   * 运行期调整全局上限（配置改动即时生效；schema 负责 1..32 的边界）。
+   * 缩小到低于当前在队数时不丢已排队项：它们仍会按序开跑，只是不再收新项。
+   * @param {number} next
+   * @returns {number} 生效后的上限
+   */
+  const setLimit = (next) => {
+    const n = Math.floor(Number(next))
+    if (Number.isFinite(n) && n > 0) limit = n
+    return limit
   }
 
   const canAccept = (sessionId) => {
@@ -111,7 +124,7 @@ export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs 
   const snapshot = () => ({ count: order.length, sessions: [...bySession.keys()] })
 
   return {
-    canAccept, enqueue, hasSession, entryOf,
+    canAccept, enqueue, hasSession, entryOf, setLimit,
     positionOf, head, size: () => order.length, removeByRun, removeBySession, sweep, clear, snapshot,
     get limit() { return limit },
   }

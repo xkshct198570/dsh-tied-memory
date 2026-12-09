@@ -924,6 +924,8 @@
   "settings.wrapMaxItemsDesc": "Maximum candidates or proposals kept from one distillation.",
   "settings.wrapMaxRunsPerDay": "Daily auto cap",
   "settings.wrapMaxRunsPerDayDesc": "Limits idle and close triggers only; explicit wrap is a human action and is not capped.",
+  "settings.wrapMaxQueued": "Queue cap",
+  "settings.wrapMaxQueuedDesc": "How many sessions may wait for a wrap at once (always at most 1 per session); the queue lives in memory and clears on restart.",
   "settings.wrapIngestMode": "Auto-ingest memories",
   "settings.wrapIngestModeDesc": "auto: durable long-term memories that pass the value gate go straight into memory; review: all ordinary long-term memories stay review candidates (=0.7.3 rollback). Daily auto-memory episodes are authorized by their own switch and are not affected by review.",
   "settings.wrapIngestAuto": "auto (auto-ingest)",

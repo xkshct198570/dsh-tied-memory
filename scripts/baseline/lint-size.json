@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T17:57:03.452Z",
+  "generatedAt": "2026-12-09T18:15:36.907Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -82,7 +82,7 @@
     "src/core/wrap-intent.js": 47,
     "src/core/wrap-material.js": 55,
     "src/core/wrap-prefs.js": 34,
-    "src/core/wrap-queue.js": 73,
+    "src/core/wrap-queue.js": 78,
     "src/core/wrap-report.js": 215,
     "src/core/wrap-runs.js": 142,
     "src/core/writer.js": 15,
@@ -133,7 +133,7 @@
     "src/host/session-wrap/ingest.js": 88,
     "src/host/session-wrap/reconcile.js": 168,
     "src/host/session-wrap/report.js": 162,
-    "src/host/session-wrap/spool-run.js": 329,
+    "src/host/session-wrap/spool-run.js": 331,
     "src/host/session-wrap/status.js": 80,
     "src/host/tool-errors.js": 38,
     "src/host/tool-output.js": 148,
@@ -245,7 +245,7 @@
     "test/hook/search-feed.test.mjs": 113,
     "test/hook/session-capture.test.mjs": 305,
     "test/hook/session-wrap-auto-memory.test.mjs": 405,
-    "test/hook/session-wrap.test.mjs": 698,
+    "test/hook/session-wrap.test.mjs": 717,
     "test/hook/tools.test.mjs": 583,
     "test/hook/wrap-ingest.test.mjs": 185,
     "test/hook/wrap-layer.test.mjs": 70,
@@ -303,7 +303,7 @@
     "test/unit/wrap-intent.test.mjs": 105,
     "test/unit/wrap-material.test.mjs": 92,
     "test/unit/wrap-prefs.test.mjs": 39,
-    "test/unit/wrap-queue.test.mjs": 64,
+    "test/unit/wrap-queue.test.mjs": 76,
     "test/unit/wrap-report.test.mjs": 167,
     "test/worker/worker.test.mjs": 180
   },

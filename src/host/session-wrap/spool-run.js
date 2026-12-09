@@ -174,6 +174,8 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     if (!supported) return { ok: false, reason: 'unsupported_backend' }
     const cfg = wrapCfg()
     if (!cfg.enabled) return { ok: false, reason: 'wrap_disabled' }
+    // 队列上限随配置现取：面板改完立即生效，不必等重启（schema 已夹 1..32）。
+    if (wrapQueue && typeof wrapQueue.setLimit === 'function') wrapQueue.setLimit(cfg.maxQueued)
     // B10 成本闸：后台空闲/关闭触发会真实调用模型；没有显式成本确认一律不跑（不是"记得关"）。
     // autoMemory 开关即成本确认（autoTriggerOf 已做 OR），旧 wrap.autoCostAck 语义不变。
     if (!acknowledgedOf(cfg)) return { ok: false, reason: 'auto_cost_not_acknowledged' }
@@ -211,6 +213,8 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     if (!supported) return { ok: false, reason: 'unsupported_backend' }
     const cfg = wrapCfg()
     if (!cfg.enabled) return { ok: false, reason: 'wrap_disabled' }
+    // 队列上限随配置现取：面板改完立即生效，不必等重启（schema 已夹 1..32）。
+    if (wrapQueue && typeof wrapQueue.setLimit === 'function') wrapQueue.setLimit(cfg.maxQueued)
     const tx = String(trigger || 'manual')
     const auto = tx === 'idle' || tx === 'disposed'
     // B10 成本闸只拦后台自动触发（空闲/关闭）：显式/手动是用户当场动作，不受此闸。

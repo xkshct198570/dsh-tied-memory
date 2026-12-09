@@ -347,11 +347,10 @@ const EFFECT_EXCEPTIONS = {
   'panel.tab': 'instant', // 保存后 Panel 立即切换页签（onSaved）
 }
 
-test('设置项元数据单处定义：70 叶子默认值对齐 config.js', () => {
+test('设置项元数据单处定义：71 叶子默认值对齐 config.js', () => {
   const meta = settingsMeta()
   const schema = configSchema()
-  // 反向不要求覆盖全部 Config 叶子：rules 组独立成块、S2–S4 未暴露字段（maxQueued/provider/
-  // reconcile.*）按契约不在设置页出现；这里只锁“设置页列出的每个叶子都真实存在”。
+  // 反向不要求覆盖全部 Config 叶子：rules 组独立成块、S2–S4 未暴露字段（provider/reconcile.*）按契约不在设置页出现；这里只锁“设置页列出的每个叶子都真实存在”。
   for (const [key, item] of Object.entries(meta)) {
     const leaf = leafSchema(schema, key)
     assert.ok(leaf && leaf.def !== undefined, `config.js 找不到 ${key}`)
