@@ -28,6 +28,7 @@ test('提示词：开启时列 episode、日期、上限与关键词要求', () 
   assert.match(prompt, /最多 2 条/)
   assert.match(prompt, /2026-12-09/)
   assert.match(prompt, /沿用素材里的对象名与问题词/)
+  assert.match(prompt, /不要写绝对路径\/服务器路径/)
   assert.match(prompt, /不要为凑数编造/)
 })
 

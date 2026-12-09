@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { LocalBackend } from '../../src/core/backend/local-db.js'
 import { installDefaultHandlers } from '../../src/core/keeper/handlers.js'
 import { installSessionWrap } from '../../src/host/session-wrap.js'
+import { bigrams, contentHash } from '../../src/core/tokenize.js'
 
 const IDENT = { userId: 'u1', roleId: '', workspace: '/w' }
 const MATERIAL = {
@@ -140,6 +141,27 @@ test('E2E：会话 A 处理文档 → episode；会话 B 自然追问命中并�
   assert.match(recall.prefix, /你想到的旧事/)
 })
 
+test('E2E：摘要关键词不足（无「严重/问题」）时，回忆追问按放宽阈值兜底命中', async (t) => {
+  const s = await setup(t)
+  // 模拟模型只写了对象与「问题」、没写提问里的「文档/发现/严重」等词（rel 0.25，默认门槛挡掉）。
+  s.backend.withDb((db) => {
+    const text = '2026-12-09 处理《合同评审》：付款条款缺少违约罚则，属高风险问题'
+    const ts = Date.now() / 1000
+    db.prepare(`INSERT INTO nodes (id,text,text_hash,text_bigrams,level,memory_type,source,status,
+      role_id,user_id,workspace,tags,context_note,weight,pinned,layer,hits,vector_state,origin,created_at,updated_at)
+      VALUES ('n-poor',?,?,?, 'important','episodic','self','active','',?,?,'[]','',1,0,'fact',0,'none','auto-memory',?,?)`)
+      .run(text, contentHash(text), bigrams(text), IDENT.userId, IDENT.workspace, ts, ts)
+  })
+  const recall = await s.backend.recall({
+    query: '你记得我前几天处理的文档有发现什么严重的问题吗？',
+    identity: IDENT, maxHits: 5, charBudget: 1500, intentBudget: true,
+    minRel: 0.34, injectLevels: ['core', 'important'], showSources: false, diffusion: false,
+  })
+  assert.equal(recall.relaxed, true, JSON.stringify(recall))
+  assert.ok(recall.hits >= 1)
+  assert.match(recall.prefix, /付款条款缺少违约罚则/)
+})
+
 test('E2E：同材料再次触发不重复蒸馏/不重复落库', async (t) => {
   const s = await setup(t)
   await trigger(s)
@@ -162,6 +184,16 @@ test('E2E：超过 retentionDays 的 episode 由 maintenance 归档（不物理�
   const row = s.backend.withDb((db) => db.prepare("SELECT id,status FROM nodes WHERE origin='auto-memory'").get())
   assert.equal(row.status, 'archived')
   assert.ok(s.backend.withDb((db) => db.prepare('SELECT 1 FROM nodes WHERE id=?').get(row.id)), '不得物理删')
+})
+
+test('E2E：retentionDays=0 时 maintenance 不归档日常记忆', async (t) => {
+  const s = await setup(t)
+  await trigger(s)
+  s.config.autoMemory.retentionDays = 0
+  s.backend.withDb((db) => db.prepare("UPDATE nodes SET created_at=? WHERE origin='auto-memory'").run(Date.now() / 1000 - 999 * 86400))
+  const out = await s.keeper.handlers.get('maintenance')()
+  assert.equal(out.auto_memory_archived, 0)
+  assert.equal(s.backend.withDb((db) => db.prepare("SELECT status FROM nodes WHERE origin='auto-memory'").get().status), 'active')
 })
 
 test('E2E：开关关闭时 disposed 不建 run、不调模型、无 episode', async (t) => {

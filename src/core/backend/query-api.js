@@ -268,7 +268,27 @@ export const queryApi = {
       query: q?.query, limit: budget.maxHits, identity: q?.identity, minRel: q?.minRel,
       diffusion: q?.diffusion, minConf: q?.minConf,
     }, signal)
-    const searched = Array.isArray(result?.hits) ? result.hits : []
+    let searched = Array.isArray(result?.hits) ? result.hits : []
+    /**
+     * 回忆型追问的兜底（0.10.4）：日常自动记忆的摘要是模型写的，关键词可能不如提问丰富；
+     * 当默认门槛（≤0.34）下零命中时，放宽到 0.2 再查一次，只收 memory_type=episodic 的节点。
+     * 边界：只在 episodic 意图、用户没有把门槛调高（≤0.34）、且零命中时触发；不做新数据源。
+     */
+    let relaxed = false
+    const rawMinRel = Number(q?.minRel)
+    const userMinRel = Number.isFinite(rawMinRel) ? rawMinRel : 0.34
+    if (budget.intent === 'episodic' && searched.length === 0 && userMinRel <= 0.34 + 1e-9) {
+      const retry = await this.search({
+        query: q?.query, limit: budget.maxHits, identity: q?.identity, minRel: 0.2,
+        diffusion: q?.diffusion, minConf: q?.minConf,
+      }, signal)
+      const episodes = (Array.isArray(retry?.hits) ? retry.hits : []).filter((h) => String(h?.type || '') === 'episodic')
+      if (episodes.length > 0) {
+        searched = episodes
+        relaxed = true
+        this.log(`[whale-memory] recall episodic relaxed hits=${episodes.length}`)
+      }
+    }
     // 等级过滤必须在预算裁剪之前：先砍掉不该注入的层级，再让预算决定注入多少条。
     // 空数组是显式"一个等级都不要"（面板全不勾），不是"不过滤"；不传才是不过滤。
     const levels = Array.isArray(q?.injectLevels) ? new Set(q.injectLevels.map((x) => String(x))) : null
@@ -294,6 +314,8 @@ export const queryApi = {
       intent: budget.intent, dropped: trimmed.dropped, clipped: trimmed.clipped,
       // 被等级开关挡掉的数量：面板"命中但未注入"从此能区分"层级不收"与"预算不够"。
       level_filtered: searched.length - allowed.length,
+      // 回忆型零命中兜底是否生效（面板/日志可解释为什么低分也注入了）。
+      relaxed,
       // 采纳信号的判定素材：只给**最终注入**的节点（被预算裁掉的节点不该产生采纳）。
       recallId,
       injectedNodes: hits.map((h) => ({ id: String(h?.id ?? ''), text: String(h?.text ?? '') })),

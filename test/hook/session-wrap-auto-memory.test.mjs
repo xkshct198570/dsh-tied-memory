@@ -190,6 +190,27 @@ test('disposed 撞上正在跑的 wrap：不丢材料，排进队列', async (t)
   assert.equal(out.state, 'queued', '忙时应排队而不是丢弃')
 })
 
+test('状态：autoMemory 开启并落库后 /wrap/status 暴露 enabled/today，且按身份分区计数', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE) })
+  const out = await queue(s)
+  await runQueued(s, out)
+  const mine = s.wrap.status({ identity: IDENT })
+  assert.equal(mine.ok, true)
+  assert.equal(mine.autoMemory.enabled, true)
+  assert.equal(mine.autoMemory.today, 1)
+  const other = s.wrap.status({ identity: { userId: 'u2', roleId: '', workspace: '/other' } })
+  assert.equal(other.autoMemory.today, 0, '不得把别人分区的日常记忆算进今日条数')
+})
+
+test('wrap.enabled=false：autoMemory 打开也不触发（依赖收尾总开关）', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE) })
+  s.config.wrap.enabled = false
+  const out = await queue(s)
+  assert.equal(out.ok, false)
+  assert.equal(out.reason, 'wrap_disabled')
+  assert.equal(s.db.prepare('SELECT count(*) AS n FROM wrap_runs').get().n, 0)
+})
+
 test('规则仍只 proposal：rules 目录字节不变、panel 待确认可见', async (t) => {
   const rulesDir = join(mkdtempSync(join(tmpdir(), 'whale-rules-')), 'rules')
   t.after(() => rmSync(rulesDir, { recursive: true, force: true }))
