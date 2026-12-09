@@ -13,8 +13,12 @@
  */
 import { materialText } from './wrap-material.js'
 
-/** 允许的条目类型（与记忆层的 semantic/procedural 不一一对应，落库时由调用方映射）。 */
-export const DISTILL_KINDS = Object.freeze(['lesson', 'decision', 'preference', 'fact', 'open_loop', 'rule'])
+/**
+ * 允许的条目类型（与记忆层的 semantic/procedural 不一一对应，落库时由调用方映射）。
+ * episode 是「本次会话做了什么/发现的问题/结论」的工作轨迹；只在 autoMemory 开启时进入提示词，
+ * 但仍要在解析白名单里：模型若在显式收尾时误标 episode，校验层要能识别并丢弃，而不是归一成 fact。
+ */
+export const DISTILL_KINDS = Object.freeze(['lesson', 'decision', 'preference', 'fact', 'episode', 'open_loop', 'rule'])
 
 const KIND_SET = new Set(DISTILL_KINDS)
 const TAG_LIMIT = 5
@@ -34,22 +38,31 @@ const FENCE_TAIL = /\s*```$/
  * 素材按码点截断（素材是纯文本行，直接切字符不会破坏 JSON 结构——被切的是输入而不是输出）。
  * 提示词不要求模型「补全」任何缺失信息：没有就输出空 items。
  *
+ * episode 段只在 `maxEpisodes > 0` 时出现：显式收尾的提示词与旧版逐字兼容（默认 0），
+ * 避免用户没开 autoMemory 时也诱导模型产出工作轨迹。
+ *
  * @param {{turns?: Array<object>}|object} material 会话素材
- * @param {{maxItems?: number, maxChars?: number}} [options] 条数上限与素材码点上限
+ * @param {{maxItems?: number, maxChars?: number, maxEpisodes?: number, date?: string}} [options]
+ *   条数上限、素材码点上限、episode 上限（0=不产出）与本地日期（YYYY-MM-DD）
  * @returns {string} 中文提示词
  */
-export function buildDistillPrompt(material, { maxItems = 8, maxChars = 12000 } = {}) {
+export function buildDistillPrompt(material, {
+  maxItems = 8, maxChars = 12000, maxEpisodes = 0, date = '',
+} = {}) {
   const itemLimit = Number.isFinite(maxItems) && maxItems > 0 ? Math.floor(maxItems) : 8
   const charLimit = Number.isFinite(maxChars) && maxChars > 0 ? Math.floor(maxChars) : 12000
+  const episodeLimit = Number.isFinite(maxEpisodes) && maxEpisodes > 0 ? Math.floor(maxEpisodes) : 0
+  const kinds = episodeLimit > 0 ? DISTILL_KINDS : DISTILL_KINDS.filter((kind) => kind !== 'episode')
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? String(date) : 'YYYY-MM-DD'
   const body = Array.from(materialText(material)).slice(0, charLimit).join('')
-  return [
+  const lines = [
     '你是会话收尾的记忆蒸馏器。把下面的会话素材提炼成可长期复用的结构化条目。',
     '',
     '只输出一个 JSON 对象，不要输出解释、不要用代码围栏：',
     '{"summary":"一句话工程结论（≤200字）","items":[{"kind":"lesson","text":"可执行短语义（≤200字）",'
       + '"evidence":"素材里的连续原文片段","confidence":0.8,"tags":["标签"]}]}',
     `items 最多 ${itemLimit} 条；没有可提炼的内容就输出 {"summary":"","items":[]}。`,
-    `kind 只能是 ${DISTILL_KINDS.join(' / ')} 之一。`,
+    `kind 只能是 ${kinds.join(' / ')} 之一。`,
     'confidence 取 0~1 的小数；tags 最多 5 个、每个不超过 24 字。',
     '',
     '硬规则：',
@@ -57,10 +70,19 @@ export function buildDistillPrompt(material, { maxItems = 8, maxChars = 12000 } 
     '2. text 每条不超过 200 字，只写能回答「做什么·何时·怎么判」的短语义。',
     '3. 不要寒暄、不要复述工具输出、不要写思考过程、不要编造素材里没有的事实。',
     '4. 素材不足以支撑某条结论时，宁可少写一条，也不要补假设。',
-    '',
-    '素材（每行以 [uN]/[aN] 标明发言角色）：',
-    body || '（无素材）',
-  ].join('\n')
+  ]
+  if (episodeLimit > 0) {
+    lines.push(
+      '',
+      `5. 如果素材里出现「处理/评审/排查/完成了某项工作，并得到结论或发现问题」，用 kind=episode 记录工作轨迹，最多 ${episodeLimit} 条：`,
+      `   - 每条必须包含 日期（用 ${day} 或素材里写明的时间）+ 对象（文件名/系统/主题）+ 关键结论或问题；`,
+      '   - 尽量沿用素材里的对象名与问题词（文档名、报错名、「严重/风险/缺少/违约」等），方便几天后用自然语言找回；',
+      '   - 纯闲聊、没有结论或问题时可输出 0 条 episode；不要为凑数编造。',
+      '6. episode 是工作轨迹，不是规范句；不要把「以后都要/必须」这类规则写进 episode。',
+    )
+  }
+  lines.push('', '素材（每行以 [uN]/[aN] 标明发言角色）：', body || '（无素材）')
+  return lines.join('\n')
 }
 
 /**
@@ -142,12 +164,13 @@ export function normalizeEvidence(text) {
  *
  * @param {Array<object>} items parseDistillOutput 的 items（也可直接吃模型原文里的对象）
  * @param {{turns?: Array<object>}|object} material 本次蒸馏的素材
- * @param {{maxItems?: number, maxItemChars?: number, evidenceMinChars?: number, summary?: string}} [options]
+ * @param {{maxItems?: number, maxItemChars?: number, evidenceMinChars?: number,
+ *   maxEpisodes?: number, summary?: string}} [options] maxEpisodes=0 时 episode 一律丢弃
  * @returns {{items: Array<{kind: string, text: string, evidence: string, confidence: number,
  *   tags: string[], evidenceNorm: string}>, dropped: Array<{text: string, reason: string}>, summary: string}}
  */
 export function validateDistillItems(items, material, {
-  maxItems = 8, maxItemChars = 200, evidenceMinChars = 4, summary = '',
+  maxItems = 8, maxItemChars = 200, evidenceMinChars = 4, maxEpisodes = 0, summary = '',
 } = {}) {
   const list = Array.isArray(items) ? items : []
   const itemLimit = Number.isFinite(maxItems) && maxItems > 0 ? Math.floor(maxItems) : 8
@@ -155,10 +178,12 @@ export function validateDistillItems(items, material, {
   const evidenceLimit = Number.isFinite(evidenceMinChars) && evidenceMinChars > 0
     ? Math.floor(evidenceMinChars)
     : 4
+  const episodeLimit = Number.isFinite(maxEpisodes) && maxEpisodes > 0 ? Math.floor(maxEpisodes) : 0
   const materialNorm = normalizeEvidence(materialText(material))
   const kept = []
   const keptNorms = []
   const dropped = []
+  let keptEpisodes = 0
 
   for (const item of list) {
     if (!item || typeof item !== 'object') continue
@@ -187,6 +212,11 @@ export function validateDistillItems(items, material, {
 
     let kind = normalizeKind(item.kind)
     if (kind === 'rule' && !RULE_MARKERS.test(evidence)) kind = 'lesson'
+    // episode 是开关型产物：关闭时即使模型写出来也不能入库；开启时按每次上限截断。
+    if (kind === 'episode') {
+      if (episodeLimit <= 0) { dropped.push({ text, reason: 'episode_disabled' }); continue }
+      if (keptEpisodes >= episodeLimit) { dropped.push({ text, reason: 'over_episode_limit' }); continue }
+    }
 
     const norm = normalizeText(text)
     const duplicated = keptNorms.some((previous) => (
@@ -203,6 +233,7 @@ export function validateDistillItems(items, material, {
       tags: sanitizeTags(item.tags),
       evidenceNorm,
     })
+    if (kind === 'episode') keptEpisodes += 1
     keptNorms.push({ norm })
   }
   return { items: kept, dropped, summary: typeof summary === 'string' ? summary : '' }

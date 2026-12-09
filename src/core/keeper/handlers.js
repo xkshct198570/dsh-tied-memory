@@ -10,6 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { backupOnMigrate } from '../db.js'
 import { dirname, join } from 'node:path'
 import { bool, num, value } from '../../shared/config-values.js'
+import { autoMemoryOf } from '../../shared/auto-memory.js'
 import { METRIC_DEFS, computeMetrics, writeMetricsRows } from '../metrics.js'
 import { compareQuality } from '../node-rank.js'
 import { parseTags, rebuildTagEdges, upsertEdge } from '../relations.js'
@@ -325,9 +326,36 @@ export function installDefaultHandlers(keeper, deps) {
   keeper.register('maintenance', async () => {
     const ttlDays = num(config?.privacy?.jobPayloadTtlDays, 0)
     const out = store.withDb((db) => sweepJobPayloads(db, { ttlDays, nowSec: nowSec() }))
-    log(`[whale-memory] maintenance payload redacted=${out.redacted} purged=${out.purged} ttlDays=${ttlDays}`)
+    // 日常自动记忆保留期：只归档 origin='auto-memory' 的过期 active 节点（不物理删、不动其它来源）。
+    // 关闭开关不清空既有 episode；retentionDays=0 跳过。
+    const auto = autoMemoryOf(config)
+    let episodesArchived = 0
+    if (auto.retentionDays > 0) {
+      const ts = nowSec()
+      const cutoff = ts - auto.retentionDays * 86400
+      episodesArchived = store.withDb((db) => {
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          const info = db.prepare(`UPDATE nodes SET status='archived', updated_at=?
+            WHERE status='active' AND origin='auto-memory' AND created_at < ?`).run(ts, cutoff)
+          const archived = Number(info?.changes || 0)
+          if (archived > 0) {
+            db.prepare(`INSERT INTO writes (ts,trace_id,action,node_id,reason,mode)
+              VALUES (?,?,'ARCHIVE',NULL,?,'auto')`).run(
+              ts, '', `auto_memory_retention; days=${auto.retentionDays}; cutoff=${cutoff}; archived=${archived}`,
+            )
+          }
+          db.exec('COMMIT')
+          return archived
+        } catch (err) {
+          try { db.exec('ROLLBACK') } catch { /* noop */ }
+          throw err
+        }
+      })
+    }
+    log(`[whale-memory] maintenance payload redacted=${out.redacted} purged=${out.purged} ttlDays=${ttlDays} auto_memory_archived=${episodesArchived} retentionDays=${auto.retentionDays}`)
     maybeEnqueueBackfill(keeper, { store, config, log })
-    return out
+    return { ...out, auto_memory_archived: episodesArchived }
   })
 
   // 语义回填（补完 S2）：取 pending 批 → embed → 写 BLOB/状态机；embed.enabled=false 时零算力。

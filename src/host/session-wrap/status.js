@@ -62,6 +62,7 @@ export function buildWrapStatus({
   supported, enabled, maxRunsPerDay, jobs, latest, rows, spool, capture, queue,
   runsToday, lastSkip = null, lastManual = null, focusRunId = null,
   auto = { enabled: false, idleMinutes: 0 }, job = null, reconcileEnabled = false,
+  autoMemory = { enabled: false, today: 0 },
 }) {
   if (!supported) {
     return { ok: true, supported: false, enabled: false, latest: null, reason: 'unsupported_backend' }
@@ -101,6 +102,11 @@ export function buildWrapStatus({
       enabled: Boolean(auto?.enabled),
       idleMinutes: Number(auto?.idleMinutes || 0),
       acknowledged: Boolean(auto?.acknowledged),
+    },
+    // 日常自动记忆状态：只回开关与今日条数（无正文）；面板据此显示独立状态行。
+    autoMemory: {
+      enabled: Boolean(autoMemory?.enabled),
+      today: Math.max(0, Number(autoMemory?.today || 0)),
     },
     lastSkip: lastSkip || null,
     lastManual: lastManual || null,

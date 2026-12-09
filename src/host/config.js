@@ -113,6 +113,17 @@ export const Config = z.object({
     }).default({}),
   }).default({}),
 
+  // 日常自动记忆（autoMemory）：开关即后台自动收尾的成本确认；只产 episode 摘要，
+  // 不存原文件/全文，规则仍走人工审核。默认关，避免升级静默花 token。
+  autoMemory: z.object({
+    enabled: z.boolean().default(false).volatile(),
+    // 自动记忆节点保留期（天）：过期由 maintenance 归档（只改 status，不物理删）。
+    retentionDays: z.natural().min(0).max(3650).default(30),
+    // 每次自动蒸馏最多写几条例行记忆；与全局 maxItems 是两个上限，不能合并。
+    maxPerRun: z.natural().min(1).max(5).default(2).volatile(),
+    model: z.string().default(''),
+  }).default({}),
+
   consolidate: z.object({
     enabled: z.boolean().default(true).volatile(),
     intervalHours: z.natural().min(1).max(168).default(6),

@@ -40,7 +40,7 @@ const NEGATION_CHARS = ['不', '别', '禁', '勿', '没', '未']
 const NEGATION_WORDS = ['never', 'without', 'not', 'no']
 
 const PROCEDURAL_WORDS = ['怎么', '如何', '怎样', '规则', '步骤', '排障', '流程', '方法']
-const EPISODIC_WORDS = ['上次', '之前', '那天', '记得', '当时', '昨天', '刚才', '那次', '上回']
+const EPISODIC_WORDS = ['上次', '之前', '那天', '记得', '当时', '昨天', '刚才', '那次', '上回', '前几天', '前些天']
 
 const CAP = { cjkTerms: 12, cjkGrams: 24, asciiTerms: 24, idents: 24, ips: 8, negations: 8 }
 

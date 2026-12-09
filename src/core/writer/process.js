@@ -130,7 +130,8 @@ function reviewDecision(reason, raw, options) {
 /**
  * 调用方 ingestPolicy → 归一参数（唯一入口；未知字段一律回默认，避免外部拼出半套策略）。
  * @param {object|null|undefined} raw
- * @returns {{ mode:'auto'|'review', minConfidence:number, dropTaskInstructions:boolean, confidence:number } | null}
+ * @returns {{ mode:'auto'|'review', minConfidence:number, dropTaskInstructions:boolean,
+ *   confidence:number, episode:boolean } | null}
  */
 function normalizeIngestPolicy(raw) {
   if (!raw || typeof raw !== 'object') return null
@@ -140,6 +141,8 @@ function normalizeIngestPolicy(raw) {
     minConfidence: clamp(raw.minConfidence, DEFAULT_MIN_CONFIDENCE),
     dropTaskInstructions: value(raw.dropTaskInstructions) !== false,
     confidence: clamp(raw.confidence, 1),
+    // 窄豁免：只由 session-wrap/dispatch 内部构造；路由/工具/面板不转发 ingestPolicy。
+    episode: value(raw.episode) === true,
   }
 }
 
@@ -157,6 +160,9 @@ function identityGate(event) {
 }
 
 function ingestGate(event, policy, options) {
+  // episode 是"工作轨迹"而不是"长期规范句"：durable 词法闸会把它当 uncertain 转候选，
+  // 用户永远看不到。只跳过价值/歧义/置信三类闸；身份闸在调用方先行，去重/审计/配额仍在。
+  if (policy.episode === true) return null
   const raw = normalize(String(event?.text ?? ''))
   const kind = classifyDurability(raw)
   if (kind === DURABILITY.STALE) return rejectDecision('gate:stale')
@@ -228,6 +234,8 @@ function processEventInTx(db, event, config = {}) {
   const decision = gated ?? decideWrite(db, event, {
     ...options,
     reviewToCandidate: ingest?.mode === 'auto' && event?.__forceShadow !== true,
+    // episode 只追加：不参与相似合并/改写/取代；decideWrite 内只保留同文 NOOP。
+    appendOnly: ingest?.episode === true,
   })
   const ts = now()
   const text = normalize(String(decision.afterText ?? event?.text ?? ''))

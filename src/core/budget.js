@@ -21,7 +21,7 @@ export const INTENT_TABLE = {
 }
 
 const CREATIVE_RE = /(画图|绘图|出图|生成图|生成图片|生成视频|文生图|图生图|做一张|画一张|配图|海报|封面图|comfyui)/i
-const EPISODIC_RE = /(上次|上回|之前|以前|记得|那天|昨晚|刚才|上次说)/
+const EPISODIC_RE = /(上次|上回|之前|以前|记得|那天|昨晚|刚才|上次说|前几天|前些天)/
 const PROCEDURAL_RE = /(怎么做|如何|步骤|排障|为什么|规则|流程|方法|配置|开启|关闭|修复|报错|失败|判据)/
 
 /**

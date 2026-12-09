@@ -24,6 +24,7 @@ import { HOP_FACTOR, clamp01, expandOneHop } from './relations.js'
 import { candidateSelect } from '../shared/candidate-fields.js'
 import { fuseSemantic } from './embed.js'
 import { levelRank, scoreRow } from './score.js'
+import { termCredit } from './term-match.js'
 
 /** FTS 失败观测：检索层 fail-open，但不能"零命中还全绿"——计数进 /stats health。 */
 export const ftsStats = { errors: 0, last_error: '', last_at: 0, capped: 0 }
@@ -209,9 +210,12 @@ export function search(db, opts = {}) {
     let sum = 0
     const matched = []
     for (const term of terms) {
-      if (!haystack.includes(term.text)) continue
-      sum += term.weight
-      if (matched.length < 8) matched.push(term.text)
+      // 整段命中满权重；episodic 意图的 CJK 长片段未整段命中时按 bigram 覆盖率给部分 credit。
+      // `~` 后缀只用于面板"为什么命中"的可解释展示，不改变 node 数据。
+      const got = termCredit(term, haystack, { intent: plan.intent })
+      if (!got.credit) continue
+      sum += got.credit
+      if (matched.length < 8) matched.push(got.partial ? `${term.text}~` : term.text)
     }
     const rel = denominator > 0 ? Math.min(1, sum / denominator) : 0
     if (rel < minRel) {

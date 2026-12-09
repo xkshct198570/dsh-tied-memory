@@ -102,7 +102,7 @@ test('normalizeEvidence：NFKC、空白折叠、小写、不删标点汉字', ()
 
 test('DISTILL_KINDS 冻结且内容固定', () => {
   assert.ok(Object.isFrozen(DISTILL_KINDS))
-  assert.deepEqual([...DISTILL_KINDS], ['lesson', 'decision', 'preference', 'fact', 'open_loop', 'rule'])
+  assert.deepEqual([...DISTILL_KINDS], ['lesson', 'decision', 'preference', 'fact', 'episode', 'open_loop', 'rule'])
 })
 
 test('validateDistillItems：证据必须能在素材里逐字找到，逐条判据与降级', () => {

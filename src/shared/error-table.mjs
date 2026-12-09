@@ -147,6 +147,7 @@ export const ERROR_TABLE = Object.freeze({
   duplicate: statusOnly(409),
   evidence_mismatch: statusOnly(422),
   multiple_ops: statusOnly(409),
+  not_write_kind: statusOnly(422),
   target_not_neighbor: statusOnly(422),
   bad_level: statusOnly(422),
   bad_memory_type: statusOnly(422),

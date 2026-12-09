@@ -106,13 +106,14 @@ function statusOf(res) {
  * @param {{
  *   backend:any, item:object, identity:object, runId:number,
  *   ingest:object, origin:string, level:string, memoryType:string,
- *   layer?:string|null, source?:string, tags:string[],
- * }} deps layer 由调用方按 LAYER_OF_KIND 传入（v7）；不传=未分层（NULL）
+ *   layer?:string|null, source?:string, tags:string[], episode?:boolean,
+ * }} deps layer 由调用方按 LAYER_OF_KIND 传入（v7）；不传=未分层（NULL）；
+ *   episode 只能由 dispatch 内部置 true（窄豁免），路由/工具/面板都不透传。
  * @returns {Promise<{status:string, nodeId?:string, action:string, reason?:string}>}
  */
 export async function ingestItem({
   backend, item, identity, runId, ingest, origin, level, memoryType,
-  layer = null, source = 'self', tags = [],
+  layer = null, source = 'self', tags = [], episode = false,
 }) {
   try {
     const res = await backend.write({
@@ -125,7 +126,10 @@ export async function ingestItem({
       traceId: `wrap:${runId}`,
       identity,
       layer,
-      ingestPolicy: ingestPolicyOf(ingest, { confidence: item?.confidence }),
+      // episode 是内部构造的窄豁免字段：只在 true 时附加，避免污染工具/reflect 的 policy 形状。
+      ingestPolicy: episode === true
+        ? { ...ingestPolicyOf(ingest, { confidence: item?.confidence }), episode: true }
+        : ingestPolicyOf(ingest, { confidence: item?.confidence }),
     })
     return statusOf(res)
   } catch (err) {

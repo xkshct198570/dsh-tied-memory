@@ -19,6 +19,8 @@
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { bool, num, value } from '../shared/config-values.js'
+import { autoMemoryOf, autoTriggerOf } from '../shared/auto-memory.js'
+import { dayStamp, dayStartSecond } from '../shared/day-stamp.js'
 import { createProposal } from '../core/rule-proposal.js'
 import { getRun, latestRun, markRunAttempt, countRunsToday } from '../core/wrap-runs.js'
 import { createWrapQueue } from '../core/wrap-queue.js'
@@ -91,6 +93,11 @@ export function installSessionWrap(ctx, {
         topK: num(w.reconcile?.topK, 5),
         maxNeighborChars: num(w.reconcile?.maxNeighborChars, 200),
       },
+      // autoMemory：同一解算点（shared/auto-memory.js），不在这里再写默认/夹取。
+      autoMemory: autoMemoryOf(config),
+      autoTrigger: autoTriggerOf(config),
+      // episode 文本要带日期；用本地自然日（与日报/保留期同一口径）。
+      today: dayStamp(now()),
     }
   }
   const baseDir = () => resolveDataDir(backend, config)
@@ -377,17 +384,23 @@ export function installSessionWrap(ctx, {
     if (!supported) return { ok: true, supported: false, enabled: false, latest: null, reason: 'unsupported_backend' }
     let latest = null
     let today = 0
+    let episodesToday = 0
     let rows = []
+    const autoCfg = autoMemoryOf(config)
+    const scoped = identity && typeof identity === 'object'
+      ? { sql: ' AND user_id=? AND role_id=? AND workspace=?', params: [
+        String(identity.userId || ''), String(identity.roleId || ''), String(identity.workspace || ''),
+      ] }
+      : { sql: '', params: [] }
+    const scopedWhere = scoped.sql ? ` WHERE${scoped.sql.slice(4)}` : ''
     try {
       latest = withDb((db) => latestRun(db, { identity }))
       today = withDb((db) => countRunsToday(db, now(), { triggers: ['idle', 'disposed'] }))
-      const scoped = identity && typeof identity === 'object'
-        ? { sql: ' WHERE user_id=? AND role_id=? AND workspace=?', params: [
-          String(identity.userId || ''), String(identity.roleId || ''), String(identity.workspace || ''),
-        ] }
-        : { sql: '', params: [] }
+      episodesToday = withDb((db) => Number(db.prepare(
+        `SELECT count(*) AS n FROM nodes WHERE origin='auto-memory' AND created_at>=?${scoped.sql}`,
+      ).get(dayStartSecond(now()), ...scoped.params)?.n || 0))
       rows = withDb((db) => db.prepare(`SELECT id,state,trigger,created_at,updated_at,error,candidates,rule_proposals,open_loops
-        FROM wrap_runs${scoped.sql} ORDER BY id DESC LIMIT 5`).all(...scoped.params)).map((row) => ({
+        FROM wrap_runs${scopedWhere} ORDER BY id DESC LIMIT 5`).all(...scoped.params)).map((row) => ({
         id: Number(row.id), state: row.state, trigger: row.trigger,
         createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
         error: row.error || '', candidates: Number(row.candidates || 0),
@@ -409,7 +422,12 @@ export function installSessionWrap(ctx, {
         enabled: wrapCfg().idle,
         idleMinutes: wrapCfg().idleMinutes,
         // 成本确认状态：面板据此显示"已开但未确认（不会触发）"而不是假装在工作。
-        acknowledged: wrapCfg().autoCostAck,
+        // autoMemory 开关即确认，因此这里用统一判据，避免"已确认却显示未确认"。
+        acknowledged: wrapCfg().autoTrigger.acknowledged,
+      },
+      autoMemory: {
+        enabled: autoCfg.enabled,
+        today: episodesToday,
       },
       reconcileEnabled: wrapCfg().reconcile.enabled,
       job,
@@ -528,7 +546,7 @@ export function installSessionWrap(ctx, {
 
   /** 采集器空闲 tick 的闸：把「今天额度/已有 job」判断前移，避免每 60s 反复打库。 */
   const canAutoTrigger = () => {
-    if (!wrapCfg().idle) return { ok: false, reason: 'idle_disabled' }
+    if (!wrapCfg().autoTrigger.idle) return { ok: false, reason: 'idle_disabled' }
     return trigger.autoGate()
   }
 

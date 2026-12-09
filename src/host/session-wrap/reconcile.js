@@ -101,6 +101,12 @@ export async function reconcilePhase({ runId, distilled, spool, cfg, withDb, get
   const seen = new Set()
   const decisions = []
   for (const decision of valid) {
+    // episode 是工作轨迹，不参与合并/改写/取代；模型若对它输出决策，明确拒绝（而不是静默丢）。
+    // 其余 kind（open_loop/rule）沿用原有行为：决策可入断点，apply 阶段按白名单跳过。
+    if (String(items[decision.item]?.kind || '') === 'episode') {
+      rejected.push({ decision, error: 'not_write_kind' })
+      continue
+    }
     if (seen.has(decision.item)) { rejected.push({ decision, error: 'multiple_ops' }); continue }
     seen.add(decision.item)
     decisions.push(decision)

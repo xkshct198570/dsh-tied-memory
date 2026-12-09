@@ -12,6 +12,11 @@ import { value } from '../../shared/config-values.js'
 import { countRunsToday, createRun, getRun, updateRun } from '../../core/wrap-runs.js'
 import { skipAutoOf } from '../../core/wrap-prefs.js'
 
+/** 后台自动触发的成本确认：autoMemory 开关即确认（与 session-wrap 同一解算），旧配置兜底。 */
+function acknowledgedOf(cfg) {
+  return Boolean(cfg?.autoTrigger ? cfg.autoTrigger.acknowledged : cfg?.autoCostAck)
+}
+
 /** 数据目录：优先真实库文件所在目录（dataDir 空时 openDb 会落到 DSH_HOME），
  * 这样 spool/reports 与 memory.db 永远同根，灾备/清理不会两处漂移。
  * @param {any} backend @param {any} config @returns {string} */
@@ -170,7 +175,8 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     const cfg = wrapCfg()
     if (!cfg.enabled) return { ok: false, reason: 'wrap_disabled' }
     // B10 成本闸：后台空闲/关闭触发会真实调用模型；没有显式成本确认一律不跑（不是"记得关"）。
-    if (!cfg.autoCostAck) return { ok: false, reason: 'auto_cost_not_acknowledged' }
+    // autoMemory 开关即成本确认（autoTriggerOf 已做 OR），旧 wrap.autoCostAck 语义不变。
+    if (!acknowledgedOf(cfg)) return { ok: false, reason: 'auto_cost_not_acknowledged' }
     try {
       const today = withDb((db) => countRunsToday(db, now(), { triggers: ['idle', 'disposed'] }))
       if (today >= cfg.maxRunsPerDay) return { ok: false, reason: 'rate_limited' }
@@ -208,7 +214,7 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     const tx = String(trigger || 'manual')
     const auto = tx === 'idle' || tx === 'disposed'
     // B10 成本闸只拦后台自动触发（空闲/关闭）：显式/手动是用户当场动作，不受此闸。
-    if (auto && !cfg.autoCostAck) return { ok: false, reason: 'auto_cost_not_acknowledged' }
+    if (auto && !acknowledgedOf(cfg)) return { ok: false, reason: 'auto_cost_not_acknowledged' }
     // S2：per-session 跳过只拦自动触发（空闲/关闭）；手动/显式始终可用。
     if (auto) {
       try {
@@ -231,7 +237,16 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
     }
     if (auto) {
       const gate = autoGate()
-      if (!gate.ok) { state.lastSkip = { at: now(), trigger: tx, reason: gate.reason }; return gate }
+      if (!gate.ok) {
+        // 关闭会话是一次性事件（会话随后被删）：run 正在跑时丢材料等于这次工作永远没记录。
+        // 允许排到内存队列上限内；日限/未确认/库错仍直接拦（那些是策略而非瞬时忙）。
+        const queueable = gate.reason === 'busy' && tx === 'disposed'
+        if (!queueable) {
+          state.lastSkip = { at: now(), trigger: tx, reason: gate.reason }
+          return gate
+        }
+        log(`[whale-memory] wrap disposed queued while busy run in flight`)
+      }
     }
     let created
     try {

@@ -24,6 +24,7 @@ import { privacyCheck } from '../core/writer.js'
 import { detectWrapIntent } from '../core/wrap-intent.js'
 import { materialHash, normalizeMaterial } from '../core/wrap-material.js'
 import { bool, num } from '../shared/config-values.js'
+import { autoTriggerOf } from '../shared/auto-memory.js'
 import { projectSessions } from './session-capture/sessions.js'
 import { isDelegatedHeader } from './identity.js'
 
@@ -125,7 +126,14 @@ export function installSessionCapture(ctx, {
 
   const cfgNow = () => {
     const c = wrapCfg(config)
-    return { ...c, maxTurns: Math.max(1, Number(maxTurns) || c.maxTurns), maxChars: Math.max(1000, Number(maxChars) || c.maxChars), redact: redact !== false && c.redact }
+    return {
+      ...c,
+      // 后台自动触发判据（autoMemory 开关即 idle+disposed+成本确认），单一解算。
+      auto: autoTriggerOf(config),
+      maxTurns: Math.max(1, Number(maxTurns) || c.maxTurns),
+      maxChars: Math.max(1000, Number(maxChars) || c.maxChars),
+      redact: redact !== false && c.redact,
+    }
   }
 
   const idOf = (session) => String(session?.id || session?.session?.id || '')
@@ -157,7 +165,7 @@ export function installSessionCapture(ctx, {
             if (victim.openTurns.size > 0) {
               evicted.openTurn += 1
               log(`[whale-memory] wrap session evicted with open turn: ${victim.id}`)
-            } else if (!flushedOnce && cfgNow().enabled && cfgNow().idle && cfgNow().autoCostAck) {
+            } else if (!flushedOnce && cfgNow().enabled && cfgNow().auto.idle && cfgNow().auto.acknowledged) {
               // 每次淘汰最多 flush 一个：避免一次涌入 30+ 会话时同步做 30+ 次快照/入队；
               // 其余有材料会话计入 evicted.material，status 可见（不静默）。
               flushedOnce = true
@@ -312,7 +320,7 @@ export function installSessionCapture(ctx, {
       const trigger = rec.pendingIntent && cfg.explicit ? 'explicit' : 'disposed'
       rec.pendingIntent = null
       sessions.delete(sid)
-      if (!cfg.enabled || !cfg.disposed || !cfg.autoCostAck) return
+      if (!cfg.enabled || !cfg.auto.disposed || !cfg.auto.acknowledged) return
       // disposed 是同步事件：异步入队不阻塞关闭；失败只留日志（没有可回滚的宿主行为）。
       void flushSnapshot(rec, trigger).catch((err) => log(`[whale-memory] wrap disposed fail-open: ${err?.message || err}`))
     } catch (err) {
@@ -403,7 +411,9 @@ export function installSessionCapture(ctx, {
   async function tick() {
     if (disposed) return { triggered: 0, skipped: 'disposed' }
     const cfg = cfgNow()
-    if (!cfg.enabled || !cfg.idle) return { triggered: 0, skipped: 'disabled' }
+    if (!cfg.enabled || !cfg.auto.idle) return { triggered: 0, skipped: 'disabled' }
+    // 成本确认与 idle 开关分开给原因：面板/日志能区分"没开"与"开了未确认"。
+    if (!cfg.auto.acknowledged) return { triggered: 0, skipped: 'auto_cost_not_acknowledged' }
     const idleMs = Math.max(1, cfg.idleMinutes) * 60_000
     const gate = canTriggerAuto()
     if (gate && gate.ok === false) return { triggered: 0, skipped: gate.reason || 'auto_blocked' }

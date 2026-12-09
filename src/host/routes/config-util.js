@@ -11,7 +11,7 @@ import { resolveRefsDeep } from '../../shared/resolve-refs.js'
 
 export const CONFIG_GROUPS = [
   'backend', 'identity', 'recall', 'write', 'tools', 'reflect', 'maintenance', 'wrap', 'consolidate',
-  'embed', 'privacy', 'edges', 'sync', 'rules', 'panel', 'advanced',
+  'embed', 'privacy', 'edges', 'sync', 'rules', 'panel', 'advanced', 'autoMemory',
 ]
 export const CONFIG_KEYS = ['dataDir', ...CONFIG_GROUPS]
 

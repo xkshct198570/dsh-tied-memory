@@ -37,9 +37,9 @@ function fresh(t) {
   return { db, backend, run, withDb: (fn) => fn(db) }
 }
 
-test('LAYER_OF_KIND：四类 kind 有映射，rule/open_loop 无映射', () => {
+test('LAYER_OF_KIND：五类 kind 有映射（含 episode），rule/open_loop 无映射', () => {
   assert.deepEqual({ ...LAYER_OF_KIND }, {
-    lesson: 'lesson', decision: 'fact', fact: 'fact', preference: 'user',
+    lesson: 'lesson', decision: 'fact', fact: 'fact', preference: 'user', episode: 'fact',
   })
   assert.equal(LAYER_OF_KIND.rule, undefined)
   assert.equal(LAYER_OF_KIND.open_loop, undefined)

@@ -83,9 +83,16 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
     finalize(runId, 'skipped', { error: 'no_model' })
     return { skipped: 'no_model' }
   }
+  const auto = cfg.autoMemory || { enabled: false, maxPerRun: 0 }
   const prompt = buildDistillPrompt(
     { turns: spool.material.turns },
-    { maxItems: cfg.maxItems, maxChars: cfg.maxMaterialChars },
+    {
+      maxItems: cfg.maxItems,
+      maxChars: cfg.maxMaterialChars,
+      // 关闭时 0：显式收尾提示词保持与旧版逐字兼容，不诱导模型产出 episode。
+      maxEpisodes: auto.enabled ? auto.maxPerRun : 0,
+      date: cfg.today || '',
+    },
   )
   const got = await collectModelText(llm, selection, prompt, {
     modelOverride: cfg.model, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
@@ -120,6 +127,7 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
   }
   const validated = validateDistillItems(parsed.items, { turns: spool.material.turns }, {
     maxItems: cfg.maxItems,
+    maxEpisodes: auto.enabled ? auto.maxPerRun : 0,
   })
   const summary = clampSummary(parsed.summary)
   distilled = {

@@ -116,12 +116,9 @@ export function normalizeIdentity(identity) {
   }
 }
 
-/** 当日 00:00（本地时区）的秒级时间戳。 @param {number} tsSeconds */
-export function startOfDay(tsSeconds) {
-  const d = new Date(tsSeconds * 1000)
-  d.setHours(0, 0, 0, 0)
-  return d.getTime() / 1000
-}
+// 本地自然日零点：单一实现已下沉到 shared/day-stamp.js（host 读取“今日”时不得 import core 内部）。
+import { dayStartSecond as startOfDay } from '../../shared/day-stamp.js'
+export { startOfDay }
 
 /**
  * 槽位抽取：只认四类可机械对比的值，避免把"任意数字"都当事实。
@@ -273,6 +270,8 @@ export function resolveOptions(opts) {
       : [],
     // 语义同义判重（S3，默认 off）：只有显式 embed 才查候选向量。
     semanticJudge: value(o.semanticJudge) === 'embed' ? 'embed' : 'off',
+    // 只追加（autoMemory episode）：跳过相似合并/取代，避免工作轨迹改写既有用户记忆。
+    appendOnly: value(o.appendOnly) === true,
   }
 }
 
@@ -514,6 +513,12 @@ function decideByRules(db, event, opts = {}) {
       afterText: text,
       mode: options.mode,
     }
+  }
+
+  // 只追加（autoMemory episode）：同文重复已在上面按 NOOP/来源升级处理；其余一律 ADD。
+  // 工作轨迹不是规范句，不得被相似合并改写成流水句、也不得取代用户事实。
+  if (options.appendOnly) {
+    return settle({ action: 'ADD', reason: 'append_only', beforeText: null, afterText: text }, options, { text, redacted })
   }
 
   const candidates = findCandidatesWithFts(db, event)
