@@ -313,7 +313,11 @@ export function installSessionWrap(ctx, {
           if (Number.isInteger(runId) && !finalizeFailed) {
             try {
               const cur = withDb((db) => getRun(db, runId))
-              if (cur && (cur.state === 'running' || cur.state === 'queued')) {
+              // 归属判据：handlerTimeoutMs>0 时 keeper 超时会重排 job，旧 handler 可能后才抛错；
+              // 若 run.job_id 已换成新 job，旧 handler 不得替新一轮收口（独立复核 P3-4 观察项）。
+              const jobId = Number(api?.jobId)
+              const ownsRun = !Number.isInteger(jobId) || Number(cur?.job_id) === jobId
+              if (cur && ownsRun && (cur.state === 'running' || cur.state === 'queued')) {
                 finalize(runId, 'failed', { error: `exception:${String(err?.message || err).slice(0, 180)}` })
               }
             } catch (err2) {

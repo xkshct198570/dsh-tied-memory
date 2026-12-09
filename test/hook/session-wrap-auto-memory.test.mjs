@@ -334,6 +334,22 @@ test('并发：同会话仍有排队项时收到不同材料 → session_queue_f
   assert.equal(runs[0].material_hash, 'hash-A')
   assert.deepEqual(readdirSync(join(s.dir, 'spool/session-wrap')), [`run-${first.runId}-hash-A.json`])
   assert.equal(s.wrap.status().lastSkip.reason, 'session_queue_full')
+  // A 开跑后仍能正常落 episode；B 材料没有被吞，队列腾空后可再次排队。
+  s.db.prepare("UPDATE jobs SET state='done' WHERE state='running'").run()
+  s.wrap.pumpQueue()
+  const aJob = s.keeper.jobs.find((item) => item.kind === 'wrap' && item.payload.runId === first.runId)
+  assert.ok(aJob)
+  await s.keeper.handlers.get('wrap')(aJob.payload, { jobId: aJob.id, log: () => {}, now: () => Date.now() / 1000 })
+  const aRun = getRun(s.db, first.runId)
+  assert.equal(aRun.state, 'skipped', '排队中的 A 必须能开跑并收敛（manual 不产 episode）')
+  assert.equal(aRun.error, 'no_items')
+  s.db.prepare("UPDATE jobs SET state='done' WHERE id=?").run(aJob.id)
+  const retry = await s.wrap.onTrigger({
+    sessionId: 's-auto', trigger: 'disposed', material: { ...MATERIAL, seqTo: 9 }, identity: IDENT,
+    header: { id: 's-auto', cwd: '/w' }, hash: 'hash-B', now: now + 2,
+  })
+  assert.equal(retry.ok, true, 'A 完成后 B 材料必须还能再触发')
+  assert.equal(retry.queued, true)
 })
 
 test('并发：队列满拒绝 → run 收为 failed/queue_rejected，不写 spool，lastSkip 可见', async (t) => {
@@ -405,4 +421,26 @@ test('并发：execute 抛预期外异常 → run 收口 failed（不停在 queu
   const run = getRun(s.db, out.runId)
   assert.equal(run.state, 'failed', '预期外异常不得把 run 留在 queued/running')
   assert.match(run.error, /^exception:boom_cfg/)
+})
+test('并发：队列满时手动重试 skipped 行 → 保留终态原因/attempts（不 reset 改写）', async (t) => {
+  const s = setup(t, { autoEnabled: true, llm: llmOf(EPISODE), wrapOverrides: { maxQueued: 1 } })
+  const now = Date.now() / 1000
+  s.db.prepare(`INSERT INTO wrap_runs (session_id,material_hash,state,trigger,user_id,role_id,workspace,
+    attempts,error,created_at,updated_at) VALUES ('s-term','h-term','skipped','idle','u1','','/w',1,'no_model',?,?)`)
+    .run(now, now)
+  s.db.prepare(`INSERT INTO jobs (kind,state,attempts,payload,created_at,updated_at)
+    VALUES ('wrap','running',1,'{}',?,?)`).run(now, now)
+  const other = await s.wrap.onTrigger({
+    sessionId: 's-other', trigger: 'manual', material: MATERIAL, identity: IDENT,
+    header: { id: 's-other', cwd: '/w' }, hash: 'h-other', now,
+  })
+  assert.equal(other.queued, true)
+  const retry = await s.wrap.onTrigger({
+    sessionId: 's-term', trigger: 'manual', material: { ...MATERIAL, seqTo: 7 }, identity: IDENT,
+    header: { id: 's-term', cwd: '/w' }, hash: 'h-term', now,
+  })
+  assert.equal(retry.ok, false)
+  assert.equal(retry.reason, 'busy_queue_full')
+  const row = s.db.prepare("SELECT state,error,attempts FROM wrap_runs WHERE session_id='s-term'").get()
+  assert.deepEqual({ ...row }, { state: 'skipped', error: 'no_model', attempts: 1 }, '终态证据不得被容量拒绝改写')
 })

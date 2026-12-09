@@ -101,7 +101,11 @@ export function createWrapQueue({ maxQueued = WRAP_QUEUE_MAX_DEFAULT, timeoutMs 
     return removed
   }
 
-  const entryOf = (sessionId) => bySession.get(String(sessionId)) || null
+  /** 只读视图：返回副本，避免调用方改写内部 entry 破坏 bySession/order 不变式。 */
+  const entryOf = (sessionId) => {
+    const entry = bySession.get(String(sessionId))
+    return entry ? { ...entry } : null
+  }
   const hasSession = (sessionId) => bySession.has(String(sessionId))
   const clear = () => { bySession.clear(); order = [] }
   const snapshot = () => ({ count: order.length, sessions: [...bySession.keys()] })

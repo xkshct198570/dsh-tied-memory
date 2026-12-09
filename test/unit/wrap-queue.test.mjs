@@ -57,3 +57,18 @@ test('入队参数校验与 clear/snapshot', () => {
   assert.equal(q.size(), 0)
   assert.equal(q.head(), null)
 })
+
+test('entryOf：返回只读副本，入队/出队/清理后与队列一致', () => {
+  const q = createWrapQueue({ maxQueued: 4 })
+  q.enqueue({ sessionId: 'a', runId: 1, materialHash: 'h1', trigger: 'idle', at: 1 })
+  const entry = q.entryOf('a')
+  assert.equal(entry.runId, 1)
+  assert.equal(entry.materialHash, 'h1')
+  entry.runId = 999
+  assert.equal(q.entryOf('a').runId, 1, '副本被改写不得影响内部队列')
+  assert.equal(q.positionOf(1), 1)
+  q.removeBySession('a')
+  assert.equal(q.entryOf('a'), null)
+  assert.equal(q.size(), 0)
+  assert.equal(q.entryOf('missing'), null)
+})

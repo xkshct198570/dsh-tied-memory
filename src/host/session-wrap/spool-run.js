@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, s
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { value } from '../../shared/config-values.js'
-import { countRunsToday, createRun, getRun, updateRun } from '../../core/wrap-runs.js'
+import { countRunsToday, createRun, findRun, getRun, updateRun } from '../../core/wrap-runs.js'
 import { skipAutoOf } from '../../core/wrap-prefs.js'
 
 /** 后台自动触发的成本确认：autoMemory 开关即确认（与 session-wrap 同一解算），旧配置兜底。 */
@@ -265,6 +265,21 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
         return { ok: false, reason: 'session_queue_full', queued: true, runId: pending.runId }
       }
     }
+    // 终态重试同样受容量闸约束：队列满时直接拒绝，不把 skipped/failed 行重置成 queued 再失败——
+    // 终态原因与 attempts 是审计证据，不能因一次没进队列的点击被改写（独立复核 P3-1）。
+    if (!auto && wrapQueue) {
+      let prior = null
+      try { prior = withDb((db) => findRun(db, String(sessionId), hash)) } catch { prior = null }
+      if (prior && (prior.state === 'failed' || prior.state === 'skipped')) {
+        const gate = wrapQueue.canAccept(String(sessionId))
+        if (!gate.ok) {
+          const reason = gate.reason || 'busy_queue_full'
+          state.lastSkip = { at: now(), trigger: tx, reason, runId: prior.id }
+          log(`[whale-memory] wrap trigger rejected session=${String(sessionId)} reason=${reason} terminalRun=${prior.id}`)
+          return { ok: false, reason }
+        }
+      }
+    }
     let created
     try {
       created = withDb((db) => createRun(db, {
@@ -294,7 +309,8 @@ export function createTriggerService({ withDb, keeper, captureRef, wrapCfg, spoo
       const gate = wrapQueue.canAccept(String(sessionId))
       if (!gate.ok) {
         const reason = gate.reason || 'busy_queue_full'
-        if (created.created || created.reset) {
+        // reset 路径已在上面的终态前置闸拦掉；这里只收本次新建的行，避免留下幽灵 queued run。
+        if (created.created) {
           try {
             withDb((db) => updateRun(db, run.id, { state: 'failed', error: `queue_rejected:${reason}` }))
           } catch { /* 日志已可见 */ }
