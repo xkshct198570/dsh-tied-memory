@@ -251,6 +251,22 @@ test('disposed 忙时排队的 run 不会被队列守护误标 session_disposed'
   assert.equal(run.state, 'queued', `排队项被误清：${run.error}`)
 })
 
+test('摘要兜底：自动触发但模型没写 episode 时，用 summary 补 1 条日常记忆', async (t) => {
+  const noEpisode = {
+    summary: '排查 autoMemory 未生效：配置为 false，已开启并落盘',
+    items: [{ kind: 'lesson', text: '配置开关改完必须点保存', evidence: '帮我评审一下这份合同文档', confidence: 0.9, tags: [] }],
+  }
+  const s = setup(t, { autoEnabled: true, llm: llmOf(noEpisode) })
+  const out = await queue(s)
+  const result = await runQueued(s, out)
+  assert.equal(result.ingested, 2, JSON.stringify(result))
+  const nodes = s.db.prepare("SELECT text,level,memory_type,source,origin FROM nodes WHERE origin='auto-memory'").all()
+  assert.equal(nodes.length, 1)
+  assert.match(nodes[0].text, /^\d{4}-\d{2}-\d{2} 排查 automemory/i)
+  assert.equal(nodes[0].level, 'important')
+  assert.equal(nodes[0].memory_type, 'episodic')
+})
+
 test('规则仍只 proposal：rules 目录字节不变、panel 待确认可见', async (t) => {
   const rulesDir = join(mkdtempSync(join(tmpdir(), 'whale-rules-')), 'rules')
   t.after(() => rmSync(rulesDir, { recursive: true, force: true }))

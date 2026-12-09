@@ -7,6 +7,7 @@
 
 - **显式开关 `autoMemory`（默认关）**：打开即同时打开会话空闲/关闭自动收尾并视为成本确认；旧 `wrap.idle/disposed/autoCostAck` OR 语义保留。每次自动收尾一次模型调用，受 `wrap.maxRunsPerDay` 约束；概览卡显示「日常自动记忆：开/关 + 今日条数」。
 - **episode 蒸馏契约**：收尾提示词在开关开启时增加 `kind=episode`（日期+对象+问题/结论，≤200 字，每次 ≤`maxPerRun` 条），沿用素材里的对象名/问题词；关闭时提示词与旧版逐字兼容。证据仍逐字校验。
+- **摘要兜底**：自动触发但模型一条 episode 都没写时，用本次 run.summary 补 1 条日常记忆（补日期、≤200 字、零额外模型调用）；真机首跑只产 lesson/fact 的缺口由此兜住。
 - **append-only 落库**：episode 以 `level=important / memory_type=episodic / layer=fact / origin=auto-memory` 写入，跳过价值/歧义/置信闸（身份闸、配额、隐私、审计保留），且不参与相似 MERGE/REVIEW/SUPERSEDE，不会改写既有用户记忆；同文重复只记 NOOP。该策略只由收尾内部构造，`/write`、模型工具、面板无法伪造。
 - **保留期**：`autoMemory.retentionDays`（默认 30，0=不归档）超期的 `origin=auto-memory` 节点由 maintenance 归档（不物理删），写聚合审计；关闭开关不清空既有日常记忆。
 - **追问召回修复**：中文自然问句此前因长片段整段匹配 + rel 分母上限 4 被 `minRel` 挡掉；本版对 episodic 意图的 CJK 长片段增加 bigram 覆盖率部分匹配（非 episodic/ASCII/标识符/IP 保持旧口径），并把「前几天/前些天」纳入回忆意图。

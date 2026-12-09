@@ -135,11 +135,33 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
     date: cfg.today || '',
   })
   const summary = clampSummary(parsed.summary)
-  distilled = {
-    summary,
-    items: validated.items.map((item) => ({ ...item, status: 'pending' })),
-    dropped: validated.dropped,
+  const items = validated.items.map((item) => ({ ...item, status: 'pending' }))
+  /**
+   * 摘要兜底（0.10.4）：自动触发且模型一条 episode 都没写时，把本次运行的一句话摘要
+   * 补成一条日常记忆。理由：真机 00:04 的 idle run 模型只产 lesson/fact（8 条），
+   * 摘要里已经有「排查 autoMemory 并开启」的结论，但用户几天后追问时没有工作轨迹可召回。
+   * 零额外模型调用；只在自动触发、无 episode、摘要非空时补 1 条，不覆盖模型自己的 episode。
+   */
+  if (autoTriggered && !items.some((item) => item.kind === 'episode') && summary) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(cfg.today || '')) ? cfg.today : ''
+    let text = summary
+    if (day && !/\d{4}[-/年]\d{1,2}[-/月]\d{1,2}/.test(text)) text = `${day} ${text}`
+    text = Array.from(text).slice(0, 200).join('')
+    if (Array.from(text).length >= 8) {
+      items.unshift({
+        kind: 'episode',
+        text,
+        evidence: '',
+        confidence: 0.6,
+        tags: ['摘要'],
+        evidenceNorm: '',
+        status: 'pending',
+        synthesized: true,
+      })
+      log(`[whale-memory] wrap run=${runId} episode synthesized from summary`)
+    }
   }
+  distilled = { summary, items, dropped: validated.dropped }
   withDb((db) => updateRun(db, runId, {
     phase: 'distilled', summary, distilled_json: distilled, error: '',
   }))
