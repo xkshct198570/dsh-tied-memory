@@ -18,7 +18,7 @@ A local long-term memory layer for DeepSeek Harness: it still remembers you in a
 
 Requirements: DSH `>=0.2.2-rc.5 <0.3.0`, Node `>=22.13.0` (built-in SQLite). Works out of the box; no extra service, no API key. Install the package named `dsh-tied-memory`. The old name `dsh-whale-memory` collided with an existing plugin by another author, so it was renamed to avoid confusion; it is unrelated to the same-named repo `Nukum1zuMeigu/dsh-whale-memory`.
 
-**Naming map**: npm package `dsh-tied-memory`; plugin/panel id `whale-memory`; data dir `~/.dsh/whale-memory`; API prefix `/whale-memory/api`. The last three are stable identifiers and intentionally do not follow the package name (no data migration, no breaking existing scripts). Current version **0.10.3**, see [CHANGELOG](CHANGELOG.md).
+**Naming map**: npm package `dsh-tied-memory`; plugin/panel id `whale-memory`; data dir `~/.dsh/whale-memory`; API prefix `/whale-memory/api`. The last three are stable identifiers and intentionally do not follow the package name (no data migration, no breaking existing scripts). Current version **0.10.4**, see [CHANGELOG](CHANGELOG.md).
 
 ## 90-second quick start
 
@@ -42,6 +42,14 @@ Overview / Memories / **Rules** / Recall / Writes & relations / Settings.
 - Memories: search, edit, archive, import/export, node relations.
 - Rules: rule files, create, edit, retire/reactivate, purge, pending proposals, history diff/rollback, git status, `/rules/health`.
 - Recall and writes: injection parameters, candidates (filterable to wrap candidates), audit and adoption; Overview shows the latest wrap with a Wrap now button and report viewer; Settings groups backend, rules, wrap and panel options.
+
+### Daily auto memory (off by default)
+
+- For people who mostly chat or work on documents and rarely say "wrap up": when enabled, an idle or closed session is distilled once into a daily memory entry ("what was done / what problem was found / what conclusion was reached"). Days later you can ask in plain language ("do you remember the serious issue in that document I reviewed a few days ago?") and the entry is recalled and injected.
+- The switch is explicit: enabling it also confirms the background cost (one model call per automatic wrap) and is capped by `wrap.maxRunsPerDay`. Existing `wrap.idle/disposed/autoCostAck` switches keep their OR semantics.
+- Only conclusion summaries are stored (≤200 chars each with date, object and problem/conclusion); source files and full conversations are never stored; `privacy.redact` still applies. Rule-like items still only become proposals.
+- Entries are append-only: they never merge with or supersede existing user memories. Retention (`autoMemory.retentionDays`, default 30, 0 = never) archives old entries without deleting rows.
+- Overview shows "Daily auto memory: on/off · N today". Settings → Daily auto memory exposes enable, retention, max episodes per run and the distillation model.
 
 ### Rules (iron rules)
 

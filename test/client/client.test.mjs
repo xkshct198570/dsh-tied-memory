@@ -44,7 +44,7 @@ test('设置页至少 6 个分组标题键，且现有 15 组齐全', () => {
   for (const group of [
     'settings.groupBackend', 'settings.groupIdentity', 'settings.groupRecall', 'settings.groupWrite',
     'settings.groupTools',
-    'settings.groupReflect', 'settings.groupWrap', 'settings.groupConsolidate', 'settings.groupEmbed',
+    'settings.groupReflect', 'settings.groupWrap', 'settings.groupAutoMemory', 'settings.groupConsolidate', 'settings.groupEmbed',
     'settings.groupPrivacy', 'settings.groupEdges', 'settings.groupSync', 'settings.groupPanel',
     'settings.groupAdvanced', 'settings.groupDanger',
   ]) {
@@ -692,12 +692,12 @@ test('WP1 推荐开启徽标：四个需外部条件的开关带 recommend，bad
 
 test('WP2 设置信息架构：顺序固定、首屏四组展开、其余默认收起、布局根因修复', () => {
   // 补完 S2：语义召回组在 recall 之后、write 之前，顺序固定（面板展开态按此名单持久化）。
-  assert.match(CLIENT, /const SETTINGS_GROUP_ORDER = Object\.freeze\(\[\s*'recall', 'embed', 'write', 'tools', 'identity', 'rules', 'backend', 'sync',\s*'reflect', 'wrap', 'consolidate', 'privacy', 'edges', 'panel', 'advanced',\s*\]\)/)
+  assert.match(CLIENT, /const SETTINGS_GROUP_ORDER = Object\.freeze\(\[\s*'recall', 'embed', 'write', 'tools', 'identity', 'rules', 'backend', 'sync',\s*'reflect', 'wrap', 'autoMemory', 'consolidate', 'privacy', 'edges', 'panel', 'advanced',\s*\]\)/)
   assert.match(CLIENT, /SETTINGS_GROUP_ORDER\.map\(\(key\) => \(groupNodes\[key\]/, '未按顺序渲染分组')
   assert.match(CLIENT, /h\(React\.Fragment, \{ key \}, groupNodes\[key\]\(\)\)/, '分组列表缺稳定 key')
   // 折叠卡自己取文案：调用方必须注入 t，否则首渲染就 ReferenceError。
-  assert.equal((CLIENT.match(/t, titleKey: 'settings\.group/g) || []).length, 16,
-    '15 个网格分组（含语义召回）+ 危险区都必须注入 t')
+  assert.equal((CLIENT.match(/t, titleKey: 'settings\.group/g) || []).length, 17,
+    '16 个网格分组（含语义召回/日常自动记忆）+ 危险区都必须注入 t')
   assert.match(CLIENT, /t, titleKey: 'settings\.groupRecall'/)
   assert.match(CLIENT, /SETTINGS_CORE_GROUP_KEYS = new Set\(\[\s*'settings\.groupRecall', 'settings\.groupWrite', 'settings\.groupIdentity', 'settings\.groupRules',\s*\]\)/)
   assert.match(CLIENT, /function readGroupOpen\(/, '缺展开状态读取')

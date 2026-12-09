@@ -14,6 +14,7 @@ Local long-term memory for DeepSeek Harness sessions: recall before each turn, a
 8. **Model tools and reflection** — the model can call `memory_remember/search/read/update/forget` (identity fixed to the current session, per-turn write cap, cross-partition ids behave as missing). Reflection triggers after ≥7 tool steps in a turn or when idle; off by default, capped per local day and suppressed inside `maintenance.suppressWindows` peak windows (manual runs bypass both but still need an identity).
 9. **Migration** — `migrate-audit` performs read-only reconciliation and backs up before migrating relation edges; see `docs/MIGRATION.md`.
 10. **Duplicate-check candidate union (0.8.2)** — besides the most recent 300 same-identity nodes, duplicate detection pulls up to 12 older facts back through full-text search (union capped at 312; saturation is counted in `/stats` health), so facts that slid out of the recent window take part again. When none of the six literal branches hit but similarity is ≥0.35 with ≥2 shared search terms, the write becomes a `paraphrase_suspect` review candidate — never an automatic merge, never a rewrite of the old node.
+11. **Daily auto memory (0.10.4, off by default)**: an idle or closed session is distilled once into `origin=auto-memory` episodes (`important/episodic/fact`, ≤200 chars each) covering "what was done / what problem was found / what conclusion was reached". Episodes are append-only, never rewrite existing memories, are archived after the retention window (default 30 days), and rule-like items still only become proposals. The switch doubles as the background cost confirmation and is capped by the daily auto limit; episodic long-phrase partial matching lets you ask "what was wrong with that document from a few days ago" in plain language.
 
 ## Install
 
@@ -30,5 +31,7 @@ Local long-term memory for DeepSeek Harness sessions: recall before each turn, a
 4. Global rules render into `AGENTS.md`. On a clean install the plugin creates a minimal managed block; an existing file without markers is never appended to.
 
 ## Privacy and limits
+
+Daily auto memory stores conclusion summaries only (≤200 chars each), never source files, full conversations or absolute paths; it is off by default and expires by archiving.
 
 Data stays local by default. Only when the backend is manually set to `http`/`hybrid` does it send stats/recent/search/recall/write/version requests to the configured URL; no telemetry, no outbound copy. Raw wrap material lives only in a 0600 spool (24h TTL by default, excluded from backups); reports, logs and status never contain raw conversation. Recall fails open; global rules depend on the AGENTS digest; with `rules.llm=false`, merge/conflict candidates need a panel rewrite. Duplicate detection is lexical by default; with `write.semanticJudge=embed` explicitly on, local embeddings turn a zero-overlap paraphrase into a review candidate (never an automatic merge or body rewrite).
