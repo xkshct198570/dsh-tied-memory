@@ -505,6 +505,84 @@ export const queryApi = {
   },
 
   /**
+   * 冲突与取代只读视图（U2）：mutex 高置信边 / paraphrase_suspect 待审候选 / supersede 旧→新。
+   *
+   * 边界：只读，不审阅、不改状态；审阅动作仍走 /write/review。身份口径与 /edges 一致
+   * （边两端都在本分区可见集合内）；paraphrase 按 writes 三元组过滤。
+   *
+   * @param {number} [limit] 每类最多条数（1..100）
+   * @param {{ identity?:Identity }} [opts]
+   * @returns {{ ok:true, counts:{mutex:number,paraphrase:number,supersede:number},
+   *   items:{mutex:Array<object>,paraphrase:Array<object>,supersede:Array<object>},
+   *   truncated:{mutex:boolean,paraphrase:boolean,supersede:boolean} }}
+   */
+  async conflicts(limit = 50, opts = {}) {
+    const db = this._db()
+    const lim = Math.max(1, Math.min(100, Number(limit) || 50))
+    const cap = (text) => String(text || '').slice(0, 200)
+    const ends = bothEndsVisible(opts?.identity)
+    const edgeScope = ends.active ? ` AND ${ends.sql}` : ''
+    const minConf = Number(value(this._config()?.edges)?.minConf ?? 0.6)
+    const pairSql = (etype, extraWhere) => `SELECT e.id AS edge_id, e.conf AS conf, e.created_at AS created_at,
+        f.id AS f_id, f.text AS f_text, f.status AS f_status,
+        t.id AS t_id, t.text AS t_text, t.status AS t_status
+      FROM edges e JOIN nodes f ON f.id = e.from_id JOIN nodes t ON t.id = e.to_id
+      WHERE e.etype = ?${edgeScope}${extraWhere}`
+    const pairOf = (row) => ({
+      id: Number(row.edge_id),
+      conf: Number(row.conf || 0),
+      created_at: Number(row.created_at || 0),
+      from: { id: String(row.f_id || ''), text: cap(row.f_text), status: String(row.f_status || '') },
+      to: { id: String(row.t_id || ''), text: cap(row.t_text), status: String(row.t_status || '') },
+    })
+    const edgeGroup = (etype, { confMin = null, order = 'e.id DESC' } = {}) => {
+      const extra = confMin === null ? '' : ' AND e.conf >= ?'
+      // 参数顺序必须与 SQL 占位符一致：etype → 身份两端 → conf → limit。
+      const args = confMin === null ? [etype, ...ends.params] : [etype, ...ends.params, confMin]
+      const countRow = db.prepare(`SELECT count(*) AS n FROM edges e JOIN nodes f ON f.id = e.from_id
+        JOIN nodes t ON t.id = e.to_id WHERE e.etype = ?${edgeScope}${extra}`).get(...args)
+      const rows = db.prepare(`${pairSql(etype, extra)} ORDER BY ${order} LIMIT ?`)
+        .all(...args, lim)
+      return { count: Number(countRow?.n || 0), items: rows.map(pairOf) }
+    }
+    const mutexGroup = edgeGroup('mutex', { confMin: minConf, order: 'e.conf DESC, e.id DESC' })
+    const supersedeGroup = edgeGroup('supersede', { order: 'e.created_at DESC, e.id DESC' })
+    const writeWhere = whereOf(opts?.identity, [
+      ["action='CANDIDATE'", []],
+      ["reason LIKE ?", ['%paraphrase_suspect%']],
+    ])
+    const paraphraseCount = Number(db.prepare(`SELECT count(*) AS n FROM writes${writeWhere.sql}`)
+      .get(...writeWhere.params)?.n || 0)
+    const paraphraseRows = db.prepare(`SELECT id, ts, reason, after_text, node_id, mode
+      FROM writes${writeWhere.sql} ORDER BY ts DESC, id DESC LIMIT ?`).all(...writeWhere.params, lim)
+    return {
+      ok: true,
+      counts: {
+        mutex: mutexGroup.count,
+        paraphrase: paraphraseCount,
+        supersede: supersedeGroup.count,
+      },
+      items: {
+        mutex: mutexGroup.items,
+        paraphrase: paraphraseRows.map((row) => ({
+          id: Number(row.id),
+          ts: Number(row.ts || 0),
+          reason: String(row.reason || ''),
+          after_text: cap(row.after_text),
+          node_id: row.node_id === null || row.node_id === undefined ? null : String(row.node_id),
+          mode: String(row.mode || ''),
+        })),
+        supersede: supersedeGroup.items,
+      },
+      truncated: {
+        mutex: mutexGroup.count > mutexGroup.items.length,
+        paraphrase: paraphraseCount > paraphraseRows.length,
+        supersede: supersedeGroup.count > supersedeGroup.items.length,
+      },
+    }
+  },
+
+  /**
    * 演化审计（面板 /evolution）：按被改节点（to_id）所属身份过滤。
    * 两端都要求可见：跨分区的边/注记不该在别人的审计页出现（哪怕只是节点 id）。
    * @param {number} [limit]

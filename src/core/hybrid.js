@@ -500,6 +500,7 @@ export class HybridBackend {
   updateNode(id, patch, opts) { return this.local.updateNode(id, patch, opts) }
   writes(limit, action, opts) { return this.local.writes(limit, action, opts) }
   edges(limit, opts) { return this.local.edges(limit, opts) }
+  conflicts(limit, opts) { return this.local.conflicts(limit, opts) }
   evolution(limit, opts) { return this.local.evolution(limit, opts) }
   recalls(limit, opts) { return this.local.recalls(limit, opts) }
   importJsonl(q) { return this.local.importJsonl(q) }

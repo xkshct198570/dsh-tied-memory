@@ -12,7 +12,7 @@ import { LocalBackend } from '../../src/core/backend.js'
 import { reportRead } from '../../src/host/session-wrap/report.js'
 
 test('P1-04：allowRemote 远端只读面不含 config/writes/import 状态/整库导出', () => {
-  for (const suffix of ['/export', '/config', '/writes', '/import/status', '/wrap/status', '/wrap/report']) {
+  for (const suffix of ['/export', '/export/markdown', '/config', '/writes', '/conflicts', '/import/status', '/wrap/status', '/wrap/report']) {
     assert.ok(REMOTE_READ_DENY_GET.has(`/whale-memory/api${suffix}`), `${suffix} 必须拒绝远端读`)
     assert.equal(remoteReadable('GET', `/whale-memory/api${suffix}`), false)
   }

@@ -4,13 +4,17 @@ import http from 'node:http'
 import { createRoutes } from '../../src/host/routes.js'
 import { createBackendProxy, createWhaleMemoryService } from '../../index.js'
 
-const calls = { search: 0, recall: 0, searchArgs: null, write: [] }
+const calls = { search: 0, recall: 0, searchArgs: null, write: [], conflicts: null }
 const backend = {
   async stats() { return { totals: { nodes_total: 3, nodes_active: 2, edges: 1 } } },
   async recent() { return { items: [] } },
   async search(args) { calls.search += 1; calls.searchArgs = args; return { hits: [{ id: 'n1', text: '命中条目', score: 0.7 }], count: 1 } },
   async recall() { calls.recall += 1; return { prefix: 'MEM', hits: 1 } },
   async write(args) { calls.write.push(args); return { ok: true, id: 'n-trace' } },
+  async conflicts(limit, opts) {
+    calls.conflicts = { limit, identity: opts && opts.identity }
+    return { counts: { mutex: 1, paraphrase: 2, supersede: 3 }, items: { mutex: [], paraphrase: [], supersede: [] }, truncated: { mutex: false, paraphrase: false, supersede: false } }
+  },
 }
 const config = {
   identity: { mode: 'fixed', userId: 'u1', roleId: '', workspace: '' },
@@ -247,4 +251,16 @@ test('列表端点缺省 limit 走声明的默认条数（clamp null 回归）',
   assert.deepEqual(seen, [
     ['recent', 3], ['nodes', 20, 0], ['writes', 20], ['edges', 50], ['evolution', 50], ['recalls', 20],
   ])
+})
+
+
+test('GET /conflicts：透传 limit/identity，只读三类计数（U2）', async () => {
+  const res = await fetch(base + '/whale-memory/api/conflicts?limit=7&workspace=ws-x')
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.ok, true)
+  assert.deepEqual(body.counts, { mutex: 1, paraphrase: 2, supersede: 3 })
+  assert.equal(calls.conflicts.limit, 7)
+  assert.equal(calls.conflicts.identity.workspace, 'ws-x')
+  assert.equal(calls.conflicts.identity.userId, 'u1')
 })
