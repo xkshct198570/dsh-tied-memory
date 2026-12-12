@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.10.5 — 2026-12-13（面板可用性 + 收尾批次收口 + 记忆健康/冲突/Markdown 导出）
+
+本版把「面板设置页优化」（已落 live、未发版）与 0.10.5 收尾批次一起发布。设计/验收真源：
+`docs/鲸忆-0.10.5-{架构书,施工计划}-v1-2026-12-13.md`；来源取舍见 `docs/鲸忆-升级评估与取舍-v1-2026-12-13.md`。
+
+- **面板设置页（S0–S3，纯 client）**：16 组/96 字段的设置页改为可搜索、日常组优先、收起态带现值摘要、组索引直达；保存底栏显示脏计数/放弃/恢复默认，失败定位到字段并高亮；危险项二次确认；保存后不丢页签/滚动位置。配置语义、默认值、schema 均未改。
+- **W-03 启动续跑**：keeper 恢复崩溃残留 job 后主动 drain 一次**到期** job（`src/host/startup-kick.js`），不再等 10 分钟定时 tick；只跑已到期项，dispose 取消，失败留日志。真宿主集成判据：stale `running` job ≤10s 到 done。
+- **W-02 纯检索测试身份**：`POST /recall-test` 回传 `identity`/`scope`；面板加「工作区」输入（默认跟随当前身份、空=共享），请求显式带 workspace；空命中显示「当前身份 X 下没有命中」，不再误判没入库。
+- **W-01 收尾 token 记账**：采 DSH `llm.stream` 的 `usage` chunk → `wrap_runs` **schema v8→v9** 追加 `tokens_in/out/cache_read/cache_write`（可空，NULL=宿主未上报，不估算）；同一 run 的蒸馏首跑/重试与整合调用按字段累加；`/wrap/status.latest.tokens`、收尾卡用量行、报告元信息三处可见；无 usage 显示 `—`。
+- **U1 记忆健康体检卡**：概览新增只读卡（重复 active / mutex 冲突 / 过期未归档 / 向量待补 / 最近失败 job / FTS 对齐 / 待审改写候选），数字来自 `/stats.health.integrity`（与 `/stats` 同口径、本机全库）；冲突/待审可跳「写入与关系」，向量复用 `Backfill now`，失败可展开最近错误。
+- **U2 冲突与取代审阅视图**：新增只读 `GET /conflicts`（mutex 高置信边 / `paraphrase_suspect` 待审候选 / supersede 旧→新；身份分区过滤、counts 全量 + items 截断）；「写入与关系」顶部新增冲突卡，审阅**复用**既有 `/write/review`，不加 MERGE/编辑动词；支持跨页签「看旧条/看新条」直达记忆库详情。
+- **U3 Markdown 导出**：新增只读 `GET /export/markdown`（active 节点按 level→type 分节，含身份/生成时间/条数；上限 5000，截断在文件头写明；不含凭据/内部字段）；危险区加「导出 Markdown」。JSONL 导入导出契约不变。
+- **U4 引导与变化**：记忆库空态/搜索无结果给下一步；详情抽屉新增「这条记忆的变化」（`/evolution?node=<id>`，按节点过滤）。
+- **边界**：不动判重/准入/embed/召回打分（封板面）；不新增 Config 组；不新增外部服务/模型调用；U2/U3 远端（allowRemote）不可读。
+- **升级注意**：schema v8→v9 只加列；`openDb` 迁移前仍按既有闸门做整库快照（`data/backup/whale-*.db`）。**降级回 0.10.4 必须恢复该快照**：旧代码遇到版本 9 会以 `schema_incompatible` 拒绝打开，不能只装回旧包。
+- 测试：`npm test` **1431 / pass 1430 / skip 1 / fail 0**（2026-12-13 实测）；新增 startup kick、recall-test 身份、usage 归一/累加、schema v9 迁移、健康计数、冲突查询、Markdown 渲染/路由/按钮、详情变化等回归。
+
+
 ## 0.10.4 — 2026-12-09（日常自动记忆：只聊天/做文档也能在几天后被追问）
 
 给只聊天、处理工作文档、很少手动「收尾」的用户补一条自动沉淀路径。设计/验收真源：
