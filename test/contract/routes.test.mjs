@@ -57,6 +57,19 @@ test('recall-test：纯检索，不调用 recall/生成', async () => {
   assert.equal(calls.recall, before.recall, 'recall-test 不得调用 recall')
 })
 
+test('recall-test：显式 workspace 覆盖分区，并回传 identity/scope（W-02）', async () => {
+  const scoped = await post('/whale-memory/api/recall-test', { query: '记忆', workspace: 'ws-1' })
+  assert.equal(scoped.status, 200)
+  assert.equal(scoped.body.identity.workspace, 'ws-1')
+  assert.equal(scoped.body.identity.userId, 'u1')
+  assert.equal(scoped.body.scope, 'partition')
+  assert.equal(calls.searchArgs.identity.workspace, 'ws-1', '检索必须落在请求指定的分区')
+
+  const shared = await post('/whale-memory/api/recall-test', { query: '记忆', workspace: '' })
+  assert.equal(shared.body.scope, 'shared')
+  assert.equal(shared.body.identity.workspace, '')
+})
+
 test('trace_id：x-trace-id 头传给 backend.search 并在响应回显', async () => {
   const res = await fetch(base + '/whale-memory/api/search', {
     method: 'POST',

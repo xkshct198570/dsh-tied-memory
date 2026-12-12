@@ -48,6 +48,10 @@ export async function handleRecallSearch({
       return sendJson(res, 200, {
         ok: true,
         mode: 'search-only',
+        // W-02：面板空命中要说清"在哪个身份下没查到"，不能让用户误判没入库。
+        // 身份只回三元组字符串，不回任何正文；scope 与 /recalls 同口径（workspace 空=共享）。
+        identity: identForRequest.identity,
+        scope: identForRequest.identity.workspace ? 'partition' : 'shared',
         count: Number(data.count ?? (Array.isArray(data.hits) ? data.hits.length : 0)),
         hits: Array.isArray(data.hits) ? data.hits : [],
         elapsed_ms: Date.now() - started,
