@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T19:33:35.759Z",
+  "generatedAt": "2026-12-12T19:38:46.407Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -146,7 +146,7 @@
     "src/shared/candidate-fields.js": 6,
     "src/shared/config-values.js": 41,
     "src/shared/day-stamp.js": 11,
-    "src/shared/error-table.mjs": 213,
+    "src/shared/error-table.mjs": 214,
     "src/shared/identity-filter.js": 16,
     "src/shared/ingest-policy.js": 48,
     "src/shared/layers.js": 11,

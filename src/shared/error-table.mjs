@@ -127,6 +127,8 @@ export const ERROR_TABLE = Object.freeze({
   no_fields: statusOnly(400),
   no_items: statusOnly(422),
   no_material: mapped(409, 'no_material'),
+  // W-01：内部记账函数在“宿主未上报 usage”时的返回值（不面客，走日志 fail-open）。
+  no_usage: statusOnly(400),
   turn_in_progress: mapped(409, 'turn_in_progress'),
   rate_limited: mapped(429, 'rate_limited'),
   same_material: mapped(409, 'same_material'),
