@@ -106,6 +106,9 @@ test('S2 搜索：命中组强制展开、只留命中字段、无命中给空�
   assert.ok(groupBody(next, 'settings.groupAutoMemory'), '搜索未展开命中组')
   assert.equal(groupBody(next, 'settings.groupSync'), null, '搜索未隐藏无关组')
   assert.ok(treeText(next).includes('settings.matchCount'), '缺命中计数')
+  // 搜索态组头不给折叠按钮（强制展开时点 "Collapse" 不生效，会像坏了）。
+  const toggleDuringSearch = findNode(next, (n) => n.type === 'button' && n.props['aria-controls'] === 'settings-group-settings.groupAutoMemory-body')
+  assert.equal(toggleDuringSearch, null, '搜索态仍渲染折叠按钮')
   // 字段说明命中（'Daily write cap' 的键在 desc 里）→ 只留该字段。
   fieldOf(next, 'wm-settings-search').props.onChange({ target: { value: 'dailyCap' } })
   const narrowed = await rerender()

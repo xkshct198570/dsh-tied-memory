@@ -28,7 +28,7 @@ test('WP2 设置信息架构：三档固定、默认全收起、单列布局、�
   assert.ok(!CLIENT.includes('SETTINGS_CORE_GROUP_KEYS'), '旧的首屏四组常量应删除')
   // 折叠卡受控（索引/搜索/错误定位都要能程序化展开）。
   assert.match(CLIENT, /function GroupCard\(props\) \{/, '缺分组卡')
-  assert.match(CLIENT, /const \{ titleKey, t, desc, summary, changedCount, matchLabel, open, onToggle, children \} = props/, '分组卡未受控')
+  assert.match(CLIENT, /const \{ titleKey, t, desc, summary, changedCount, matchLabel, open, onToggle, staticOpen, children \} = props/, '分组卡未受控')
   assert.match(CLIENT, /titleKey === 'settings\.groupDanger'/, '危险区未强制展开')
   assert.match(CLIENT, /t, titleKey: 'settings\.groupDanger'/, '危险区分组卡缺 titleKey/t')
   assert.ok(CLIENT.includes("'aria-controls': 'settings-group-' + titleKey + '-body'"), '折叠卡缺 aria-controls 关联')
