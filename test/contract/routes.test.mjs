@@ -4,7 +4,7 @@ import http from 'node:http'
 import { createRoutes } from '../../src/host/routes.js'
 import { createBackendProxy, createWhaleMemoryService } from '../../index.js'
 
-const calls = { search: 0, recall: 0, searchArgs: null, write: [], conflicts: null }
+const calls = { search: 0, recall: 0, searchArgs: null, write: [], conflicts: null, exportMarkdown: null }
 const backend = {
   async stats() { return { totals: { nodes_total: 3, nodes_active: 2, edges: 1 } } },
   async recent() { return { items: [] } },
@@ -14,6 +14,10 @@ const backend = {
   async conflicts(limit, opts) {
     calls.conflicts = { limit, identity: opts && opts.identity }
     return { counts: { mutex: 1, paraphrase: 2, supersede: 3 }, items: { mutex: [], paraphrase: [], supersede: [] }, truncated: { mutex: false, paraphrase: false, supersede: false } }
+  },
+  async exportMarkdown(opts) {
+    calls.exportMarkdown = opts && opts.identity
+    return { markdown: '# 鲸忆记忆导出\n\n- 一条\n', exported: 1, total: 2, truncated: true, max: 5000 }
   },
 }
 const config = {
@@ -263,4 +267,17 @@ test('GET /conflicts：透传 limit/identity，只读三类计数（U2）', asyn
   assert.equal(calls.conflicts.limit, 7)
   assert.equal(calls.conflicts.identity.workspace, 'ws-x')
   assert.equal(calls.conflicts.identity.userId, 'u1')
+})
+
+
+test('GET /export/markdown：text/markdown + 条数/截断头 + 身份透传（U3）', async () => {
+  const res = await fetch(base + '/whale-memory/api/export/markdown?workspace=ws-x')
+  assert.equal(res.status, 200)
+  assert.match(String(res.headers.get('content-type')), /text\/markdown/)
+  assert.equal(res.headers.get('x-whale-export-count'), '1')
+  assert.equal(res.headers.get('x-whale-export-total'), '2')
+  assert.equal(res.headers.get('x-whale-export-truncated'), '1')
+  assert.equal(calls.exportMarkdown.workspace, 'ws-x')
+  assert.equal(calls.exportMarkdown.userId, 'u1')
+  assert.match(await res.text(), /# 鲸忆记忆导出/)
 })

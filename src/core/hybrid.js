@@ -505,6 +505,7 @@ export class HybridBackend {
   recalls(limit, opts) { return this.local.recalls(limit, opts) }
   importJsonl(q) { return this.local.importJsonl(q) }
   exportJsonl(q) { return this.local.exportJsonl(q) }
+  exportMarkdown(q) { return this.local.exportMarkdown(q) }
   startImport(q) { return this.local.startImport(q) }
   importStatus(jobId) { return this.local.importStatus(jobId) }
 

@@ -385,6 +385,7 @@
   "settings.keeperHandlerTimeoutMs": "后台任务处理超时（毫秒，0=不限）",
   "settings.keeperHandlerTimeoutMsDesc": "单个后台任务超过该时长按失败收尾并退避，队列可以继续跑别的任务；0 表示不限制。默认 900000（15 分钟）。",
   "settings.exportMemory": "导出记忆（下载 JSONL）",
+  "settings.exportMarkdown": "导出 Markdown（可读、可移植）",
   "settings.dangerNote": "清空/重置接口未提供，当前版本无破坏性操作。",
   "settings.dataDir": "数据目录（只读）",
   "settings.dataDirDesc": "由宿主 profile 决定。",

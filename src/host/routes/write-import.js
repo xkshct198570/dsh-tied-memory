@@ -22,6 +22,7 @@ const WRITE_ERROR_CODES = new Set([
 
 export async function handleWriteImport({
   req, res, path, backend, identity, validatedIdentityOverride, traceId, log, sendJson, sendMethodNotAllowed,
+  requestIdentity, identityParams,
 }) {
     if (path === `${PREFIX}/write`) {
       if (req.method !== 'POST') return sendMethodNotAllowed(res, 'POST')
@@ -154,6 +155,38 @@ export async function handleWriteImport({
       res.setHeader('content-disposition', 'attachment; filename="whale-memory.jsonl"')
       res.setHeader('cache-control', 'no-store')
       res.end(jsonl)
+      return true
+    }
+
+
+    if (path === `${PREFIX}/export/markdown`) {
+      if (req.method !== 'GET') return sendMethodNotAllowed(res, 'GET')
+      if (typeof backend.exportMarkdown !== 'function') {
+        return sendJson(res, 502, { ok: false, error: 'backend_unavailable' })
+      }
+      const params = new URL(req.url, 'http://127.0.0.1').searchParams
+      // 面板/外部调用方显式带身份时按分区导出；缺省走 Config 身份（与其它列表端点同口径）。
+      const idn = requestIdentity(identityParams(params))
+      if (!idn.ok) return sendJson(res, 400, { ok: false, error: idn.error })
+      let got
+      try {
+        got = await backend.exportMarkdown({ identity: idn.identity })
+      } catch (err) {
+        log(`[whale-memory] export markdown fail: ${err?.message || 'error'}`)
+        return sendJson(res, 502, { ok: false, error: 'backend_error' })
+      }
+      if (!got || typeof got.markdown !== 'string') {
+        return sendJson(res, 502, { ok: false, error: 'backend_unreachable' })
+      }
+      res.statusCode = 200
+      res.setHeader('content-type', 'text/markdown; charset=utf-8')
+      res.setHeader('content-disposition', 'attachment; filename="whale-memory.md"')
+      // 条数/截断给机器可读头，面板或外部脚本不用再解析正文。
+      res.setHeader('x-whale-export-count', String(Number(got.exported || 0)))
+      res.setHeader('x-whale-export-total', String(Number(got.total || 0)))
+      res.setHeader('x-whale-export-truncated', got.truncated ? '1' : '0')
+      res.setHeader('cache-control', 'no-store')
+      res.end(got.markdown)
       return true
     }
 

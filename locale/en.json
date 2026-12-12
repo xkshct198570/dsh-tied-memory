@@ -385,6 +385,7 @@
   "settings.keeperHandlerTimeoutMs": "Background job handler timeout (ms, 0 = unlimited)",
   "settings.keeperHandlerTimeoutMsDesc": "A job that runs longer is failed and backed off so the queue can move on; 0 disables the cap. Default 900000 (15 minutes).",
   "settings.exportMemory": "Export memory (download JSONL)",
+  "settings.exportMarkdown": "Export Markdown (readable, portable)",
   "settings.dangerNote": "No clear/reset endpoint is provided; this version has no destructive actions.",
   "settings.dataDir": "Data directory (read-only)",
   "settings.dataDirDesc": "Determined by the host profile.",

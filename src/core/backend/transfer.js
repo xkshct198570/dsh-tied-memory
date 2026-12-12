@@ -7,6 +7,7 @@ import { getMeta, now, setMeta } from '../db.js'
 import { bigrams, contentHash, normalize } from '../tokenize.js'
 import { isActiveHashConflict, recordWrite, validLayer } from '../writer.js'
 import { NODE_EXPORT_FIELDS, identityFilter } from './base.js'
+import { EXPORT_MD_MAX, renderMarkdownExport } from '../markdown-export.js'
 
 /** 导入字段白名单（非法枚举回落默认，避免把 export 的脏值写进 CHECK 约束）。 */
 const NODE_STATUS = new Set(['active', 'archived', 'superseded', 'stale'])
@@ -390,6 +391,36 @@ export const transferApi = {
       `SELECT ${NODE_EXPORT_FIELDS.join(',')} FROM nodes${filter.sql ? ` WHERE ${filter.sql}` : ''} ORDER BY created_at, id`,
     ).all(...filter.params)
     return rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')
+  },
+
+  /**
+   * Markdown 导出（U3）：active 节点按 level→type 分节，人读/可移植。
+   *
+   * 只读、不写库；身份经 identityFilter 限定；上限 EXPORT_MD_MAX，超出在头部写明截断。
+   * 只取正文/等级/类型/来源/标签/时间，不带 origin/trace/凭据。
+   *
+   * @param {{ identity?:Identity }} [q]
+   * @returns {Promise<{markdown:string, exported:number, total:number, truncated:boolean, max:number}>}
+   */
+  async exportMarkdown(q = {}) {
+    const db = this._db()
+    const filter = identityFilter(q?.identity)
+    const scope = filter.sql ? ` AND ${filter.sql}` : ''
+    const total = Number(db.prepare(`SELECT count(*) AS n FROM nodes WHERE status='active'${scope}`)
+      .get(...filter.params)?.n || 0)
+    const rows = db.prepare(`SELECT id,text,level,memory_type,source,tags,created_at,updated_at
+      FROM nodes WHERE status='active'${scope}
+      ORDER BY CASE level WHEN 'core' THEN 0 WHEN 'important' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+        CASE memory_type WHEN 'semantic' THEN 0 WHEN 'procedural' THEN 1 WHEN 'episodic' THEN 2 WHEN 'mixed' THEN 3 ELSE 4 END,
+        created_at DESC, id
+      LIMIT ?`).all(...filter.params, EXPORT_MD_MAX)
+    const markdown = renderMarkdownExport({
+      nodes: rows, identity: q?.identity || {}, total, max: EXPORT_MD_MAX,
+    })
+    return {
+      markdown, exported: rows.length, total,
+      truncated: rows.length < total, max: EXPORT_MD_MAX,
+    }
   },
 
   /**

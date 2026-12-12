@@ -385,6 +385,7 @@
   "settings.keeperHandlerTimeoutMs": "バックグラウンドジョブのタイムアウト（ms、0 = 無制限）",
   "settings.keeperHandlerTimeoutMsDesc": "これを超えたジョブは失敗としてバックオフし、キューは次のジョブに進みます。0 で上限なし。既定 900000（15 分）。",
   "settings.exportMemory": "記憶をエクスポート（JSONL をダウンロード）",
+  "settings.exportMarkdown": "Markdown でエクスポート（読みやすく持ち運べる）",
   "settings.dangerNote": "クリア／リセットのエンドポイントはありません。この版に破壊的な操作はありません。",
   "settings.dataDir": "データディレクトリ（読み取り専用）",
   "settings.dataDirDesc": "ホストの profile によって決まります。",
