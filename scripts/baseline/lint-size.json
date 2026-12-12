@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T19:20:00.524Z",
+  "generatedAt": "2026-12-12T19:22:04.125Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -11,7 +11,7 @@
     "src/core/backend/base.js": 40,
     "src/core/backend/hybrid-bridge.js": 163,
     "src/core/backend/local-db.js": 85,
-    "src/core/backend/query-api.js": 348,
+    "src/core/backend/query-api.js": 365,
     "src/core/backend/transfer.js": 403,
     "src/core/backend/write-api.js": 162,
     "src/core/budget.js": 77,
@@ -157,7 +157,8 @@
     "test/client/client.test.mjs": 598,
     "test/client/embed-settings.test.mjs": 36,
     "test/client/first-run-guide.test.mjs": 10,
-    "test/client/harness-stubs.mjs": 55,
+    "test/client/harness-stubs.mjs": 57,
+    "test/client/health-check-card.test.mjs": 55,
     "test/client/recall-test-workspace.test.mjs": 71,
     "test/client/reflect-actions.test.mjs": 45,
     "test/client/render-harness.mjs": 184,
@@ -231,6 +232,7 @@
     "test/data/search-episodic-partial.test.mjs": 69,
     "test/data/search.test.mjs": 289,
     "test/data/semantic-judge.test.mjs": 66,
+    "test/data/stats-integrity.test.mjs": 54,
     "test/data/wrap-runs.test.mjs": 143,
     "test/data/wrap-usage.test.mjs": 117,
     "test/data/writer-audit.test.mjs": 174,

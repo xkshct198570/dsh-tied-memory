@@ -10,7 +10,7 @@
  * 建 fetch 桩：记录请求（可选）、按路径分发读接口、把 POST /config 合并回本地 config。
  * @param {object} config 当前配置（会被 POST /config 就地合并，模拟宿主保存后回读）
  * @param {{calls?: object[], reflectPost?: object, wrapPost?: object, wrapStatus?: object,
- *   wrapSessions?: object, wrapReport?: object, recallTest?: object, configBody?: object}} extra 用例定制
+ *   wrapSessions?: object, wrapReport?: object, recallTest?: object, stats?: object, configBody?: object}} extra 用例定制
  * @returns {(url: string, opts?: object) => Promise<{ok: boolean, status: number, json: () => Promise<object>}>}
  */
 export function createFetchStub(config, extra = {}) {
@@ -41,7 +41,9 @@ export function createFetchStub(config, extra = {}) {
     }
     const body = path.endsWith('/config')
       ? (extra.configBody || { ok: true, config })
-      : path.endsWith('/wrap/status') && extra.wrapStatus
+      : path.endsWith('/stats') && extra.stats
+        ? extra.stats
+        : path.endsWith('/wrap/status') && extra.wrapStatus
         ? extra.wrapStatus
         : path.includes('/wrap/sessions')
           ? (extra.wrapSessions || { ok: true, items: [], auto: { enabled: false, idleMinutes: 10 } })

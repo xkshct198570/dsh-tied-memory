@@ -9,7 +9,7 @@ import { planBudget, trimHits } from '../budget.js'
 import { relationStats } from '../relations.js'
 import { computeMetrics } from '../metrics.js'
 import { memoryPressure } from '../../shared/memory-guard.js'
-import { bool } from '../../shared/config-values.js'
+import { bool, value } from '../../shared/config-values.js'
 import { embedHealth, prefetchQueryVector, vectorHealth } from '../embed.js'
 import { NODE_EXPORT_FIELDS, identityFilter, whereOf } from './base.js'
 import { LAYERS } from '../../shared/layers.js'
@@ -76,6 +76,24 @@ export const queryApi = {
     // 语义回填健康位：只在 embed 显式开启时统计；关闭时不扫全表（与 metrics 同口径）。
     const vectorBase = vectorHealth(db, bool(liveConfig?.embed?.enabled, false))
     const vector = vectorBase ? { ...vectorBase, semantic: embedHealth.snapshot() } : null
+    // U1 记忆健康体检：数字必须与面板同一来源（这里算一次，面板不另算）。
+    // 口径：本机全局（与 totals 一致）；dup 排除规则镜像（与 v4 唯一索引同口径）。
+    const integrity = (() => {
+      const minConf = Number(value(this._config()?.edges)?.minConf ?? 0.6)
+      const countOf = (sql, ...args) => {
+        try { return Number(db.prepare(sql).get(...args)?.n || 0) } catch { return null }
+      }
+      return {
+        duplicate_active: countOf(`SELECT count(*) AS n FROM (
+          SELECT 1 FROM nodes WHERE status='active' AND (origin IS NULL OR origin NOT LIKE 'rule:%')
+          GROUP BY text_hash, user_id, role_id, workspace HAVING count(*) > 1)`),
+        expired_active: countOf("SELECT count(*) AS n FROM nodes WHERE status='active' AND expired_at IS NOT NULL AND expired_at < ?",
+          Date.now() / 1000),
+        mutex_edges: countOf("SELECT count(*) AS n FROM edges WHERE etype='mutex' AND conf >= ?", minConf),
+        paraphrase_suspect_pending: countOf(
+          "SELECT count(*) AS n FROM writes WHERE action='CANDIDATE' AND reason LIKE '%paraphrase_suspect%'"),
+      }
+    })()
     // 采纳三态（B7）：今日 injected 里 0=未知 / 1=已采纳 / 2=已判定未采纳；unknown 不进采纳分母。
     const adoption = (() => {
       try {
@@ -108,6 +126,7 @@ export const queryApi = {
           last_error: lastFailed, recent_failures: recentFailures,
         },
         adoption,
+        integrity,
         pressure: memoryPressure(),
         fts_errors: ftsStats.errors,
         fts_last_error: ftsStats.last_error || null,
