@@ -296,21 +296,23 @@ test('规则设置组 9 字段：默认值/生效/依赖与 UI 控件齐全', ()
   }
   const source = sliceFrom('// >>> rules-settings:contract', '// <<< rules-settings:contract')
   assert.ok(source.length > 0)
-  const settings = sliceFrom('// >>> settings:contract', '// ------------------------------------------------------------------- css')
+  // 控件断言改为直接扫 spec（字段 id 写在 spec 上；旧 idOf(...) 调用已随 spec 化删除）。
+  const settings = sliceFrom('// ------------------------------------------------------- settings fields', '// ------------------------------------------------- settings data helpers')
   for (const key of Object.keys(meta)) {
     const field = key.split('.')[1]
-    assert.ok(settings.includes(`idOf('rules', '${field}')`), `设置页缺少 rules.${field} 控件`)
+    assert.ok(settings.includes(`id: 'wm-rules-${field}'`), `设置页缺少 rules.${field} 控件`)
   }
-  // WP2 起分组卡改用 titleKey（卡片自己取文案，避免调用方重复传 t）；两种写法都算接上分组标题。
-  assert.ok(
-    settings.includes("t('settings.groupRules')") || settings.includes("titleKey: 'settings.groupRules'"),
-    '设置页缺少规则分组标题',
-  )
-  assert.ok(settings.includes('draft.rules.enabled'), '设置页未接 draft.rules')
+  // 分组标题由 titleKey 派生（settingsGroupTitleKey('rules') → 'settings.groupRules'）：不写死字面量。
+  assert.ok(CLIENT.includes('function settingsGroupTitleKey('), '设置页缺少分组标题派生')
+  assert.ok(CLIENT.includes("'rules'"), '档位里必须有 rules 组（否则整组不渲染）')
+  assert.equal(dicts.zh['settings.groupRules'], '规则')
+  for (const lang of LANGS) assert.equal(typeof dicts[lang]['settings.groupRules'], 'string', `${lang} 缺组标题`)
+  // spec 的 path 决定渲染值来源（不再有 draft.rules.enabled 字面量）。
+  assert.ok(settings.includes("path: ['rules', 'enabled']"), '设置页未接 rules.enabled')
 })
 
 test('normalizeConfig 回读 rules 组 9 字段，configIssue 校验范围', () => {
-  const normalize = sliceFrom('function normalizeConfig(config) {', 'function configIssue(draft) {')
+  const normalize = sliceFrom('function normalizeConfig(config) {', '// 字段 spec 是设置页的唯一真源')
   assert.match(normalize, /const rules = cfg\.rules \|\| \{\}/, 'normalizeConfig 未读 cfg.rules')
   for (const field of ['enabled: rules.enabled !== false', "dir: typeof rules.dir === 'string'",
     'requireGit: rules.requireGit === true', 'maxProposals: n(rules.maxProposals, 20)',
@@ -319,9 +321,10 @@ test('normalizeConfig 回读 rules 组 9 字段，configIssue 校验范围', () 
     assert.ok(normalize.includes(field), `normalizeConfig 缺 rules 叶子：${field}`)
   }
   assert.match(normalize, /oneOf\(rules\.askMode, \['panel\+chat', 'panel', 'off'\], 'panel\+chat'\)/, 'askMode 枚举兜底错误')
-  const issue = CLIENT.slice(CLIENT.indexOf('function configIssue(draft) {'), CLIENT.indexOf('function GroupCard(props) {'))
-  assert.match(issue, /\[draft\.rules\.maxProposals, 1, 200\]/, 'maxProposals 未校验范围')
-  assert.match(issue, /\[draft\.rules\.askCooldownDays, 0, 3650\]/, 'askCooldownDays 未校验范围')
+  // 范围校验唯一真源＝spec.bounds（旧 configIssue 的 34 条元组并入 spec，避免“控件 0-20、校验 1-200”两套数）。
+  assert.match(CLIENT, /bounds: \[1, 200\][^\n]*\},?\n/, 'maxProposals 未在 spec 登记范围')
+  assert.ok(CLIENT.includes("path: ['rules', 'askCooldownDays']") && CLIENT.includes('bounds: [0, 3650]'), 'askCooldownDays 未登记范围')
+  assert.match(CLIENT, /const validateDraft = \(payload\) => \{/, '缺 spec 驱动的范围校验')
 })
 
 test('三语键集一致且新增规则键全部存在', () => {

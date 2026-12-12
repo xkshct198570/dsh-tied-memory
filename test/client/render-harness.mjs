@@ -14,6 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import vm from 'node:vm'
 import { fileURLToPath } from 'node:url'
+import { createFetchStub, createLocalStorageStub } from './harness-stubs.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const CLIENT = path.join(ROOT, 'lib/client.js')
@@ -67,93 +68,69 @@ export function loadSlots(configOverride = null, extra = {}) {
     clearInterval() {},
     queueMicrotask,
     URL,
-    fetch: async (url, opts) => {
-      const path = String(url)
-      // 记录请求（S5 起断言保存 payload 用）：只在显式传 extra.calls 时累积，避免测试间共享状态。
-      if (extra.calls) {
-        extra.calls.push({
-          path,
-          method: String((opts && opts.method) || 'GET').toUpperCase(),
-          body: opts && typeof opts.body === 'string' ? opts.body : null,
-        })
-      }
-      const isPost = Boolean(opts && String(opts.method || '').toUpperCase() === 'POST')
-      // 写接口用 extra.wrapPost 提供状态码/体；读接口按路径分发，未知路径回空壳（与旧行为一致）。
-      // 手动反思（0.8.1-10）：400/200 形状由用例给，默认成功。
-      if (isPost && path.endsWith('/reflect')) {
-        const spec = extra.reflectPost || { status: 200, body: { ok: true, started: true, result: { added: 1, material: 2 } } }
-        return { ok: spec.status >= 200 && spec.status < 300, status: spec.status, json: async () => spec.body }
-      }
-      if (isPost && path.endsWith('/wrap')) {
-        const spec = extra.wrapPost || { status: 200, body: { ok: true, runId: 9, state: 'queued' } }
-        return { ok: spec.status >= 200 && spec.status < 300, status: spec.status, json: async () => spec.body }
-      }
-      const body = path.endsWith('/config')
-        ? (extra.configBody || { ok: true, config })
-        : path.endsWith('/wrap/status') && extra.wrapStatus
-          ? extra.wrapStatus
-          : path.includes('/wrap/sessions')
-            ? (extra.wrapSessions || { ok: true, items: [], auto: { enabled: false, idleMinutes: 10 } })
-            : path.includes('/wrap/report') && extra.wrapReport
-              ? extra.wrapReport
-              : { ok: true, items: [], series: [], stats: {} }
-      return { ok: true, status: 200, json: async () => body }
-    },
+    fetch: createFetchStub(config, extra),
     document: undefined,
     window: {},
-    localStorage: {
-      // openGroups 是「多组展开」的种子：旧实现每个 entry 都写同一个 key，最后一个覆盖前面，
-      // 想同时开 16 组做全量快照根本开不出来（测试基建缺陷，2026-12-12）。
-      store: new Map([
-        ['wm.settings.open.v1', JSON.stringify({ ...(extra.openGroups || {}) })],
-      ]),
-      getItem(key) { return this.store.has(key) ? this.store.get(key) : null },
-      setItem(key, value) { this.store.set(key, String(value)) },
-    },
+    localStorage: createLocalStorageStub(extra),
   }
   sandbox.window.__ModuleLoader__ = { load({ factory: fn }) { factory = fn } }
-  sandbox.window.confirm = () => true
+  // confirm 可注入：危险项二次确认要能用“用户点取消”跑（默认恒同意，旧行为不变）。
+  sandbox.window.confirm = typeof extra.confirm === 'function' ? extra.confirm : () => true
   vm.createContext(sandbox)
-  vm.runInContext(fs.readFileSync(CLIENT, 'utf8'), sandbox, { filename: 'client.js' })
+  // clientPath 只给快照/对照类用例用（重构前后同一份双件跑旧 bundle）；平时一律用仓内产物。
+  const clientFile = extra.clientPath || CLIENT
+  vm.runInContext(fs.readFileSync(clientFile, 'utf8'), sandbox, { filename: path.basename(clientFile) })
   assert.ok(factory, 'client bundle 未注册 factory')
 
   // 最小 React：函数组件 + hooks；只执行组件函数，不产生 DOM。
-  const states = []
-  const refs = []
-  const effectDeps = []
-  let cursor = 0
+  //
+  // hooks 必须按“组件实例”隔离（2026-12-12 修正）：旧双件用一组全局数组 + 递增 cursor，
+  // 同一轮里 Panel → Overview → SettingsTab 各占一段下标；等配置载入后页签从 overview 切到
+  // settings，SettingsTab 读到的是 Overview 遗留的对象状态（实测 query 变成了
+  // `{status:'ok',items:[]}`），于是设置页渲染成全空/空搜索。这属于双件失真，不是产品缺陷。
+  // 现按组件函数分桶：每个组件类型一份 states/refs/effectDeps（组件类型唯一时等价单实例）。
+  const makeFrame = () => ({ states: [], refs: [], effectDeps: [], cursor: 0 })
+  const frames = new Map()
+  let frame = makeFrame()
   let dirty = false
   let effects = []
+  const frameFor = (type) => {
+    if (!frames.has(type)) frames.set(type, makeFrame())
+    return frames.get(type)
+  }
   const React = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity) }),
     Fragment: 'Fragment',
     useState(init) {
-      const i = cursor++
-      if (!(i in states)) states[i] = typeof init === 'function' ? init() : init
-      return [states[i], (next) => {
-        states[i] = typeof next === 'function' ? next(states[i]) : next
+      const self = frame
+      const i = self.cursor++
+      if (!(i in self.states)) self.states[i] = typeof init === 'function' ? init() : init
+      return [self.states[i], (next) => {
+        self.states[i] = typeof next === 'function' ? next(self.states[i]) : next
         dirty = true
       }]
     },
     useEffect(fn, deps) {
       // 忠实一点：React 的 deps 语义必须被双件遵守，否则每次 mount 都会重跑“只该跑一次”的
       // 加载 effect（例如设置页 reload 会把用户改了一半的 draft 覆盖回服务端值 → 冒烟假绿）。
-      const i = cursor++
-      const prev = effectDeps[i]
+      const self = frame
+      const i = self.cursor++
+      const prev = self.effectDeps[i]
       const changed = !deps || !prev || deps.length !== prev.length
         || deps.some((dep, index) => !Object.is(dep, prev[index]))
-      effectDeps[i] = deps
+      self.effectDeps[i] = deps
       if (changed) effects.push({ i, fn })
     },
-    useMemo(fn) { cursor++; return fn() },
+    useMemo(fn) { frame.cursor++; return fn() },
     useRef(init) {
-      const i = cursor++
-      if (!(i in refs)) refs[i] = { current: init }
-      return refs[i]
+      const self = frame
+      const i = self.cursor++
+      if (!(i in self.refs)) self.refs[i] = { current: init }
+      return self.refs[i]
     },
-    useCallback(fn) { cursor++; return fn },
+    useCallback(fn) { frame.cursor++; return fn },
     createContext(value) { return { _default: value } },
-    useContext(ctx) { cursor++; return ctx && ctx._default },
+    useContext(ctx) { frame.cursor++; return ctx && ctx._default },
   }
   const renderNode = (node) => {
     if (node === null || node === undefined || node === false) return null
@@ -164,7 +141,15 @@ export function loadSlots(configOverride = null, extra = {}) {
       // 是渲染函数），也允许走可变参数；测试双件把空 variadic 当权威会让 FieldCard 类卡片恒渲染成空
       // 子节点（假绿——组件没白屏，但输入控件根本没被跑到）。有 variadic 用它，否则保留 props.children。
       const children = node.children.length > 0 ? node.children : (node.props ? node.props.children : undefined)
-      return renderNode(node.type({ ...node.props, children }))
+      const outer = frame
+      const own = frameFor(node.type)
+      own.cursor = 0
+      frame = own
+      try {
+        return renderNode(node.type({ ...node.props, children }))
+      } finally {
+        frame = outer
+      }
     }
     // 保留 props：S1 起断言 select/option/button 的可访问性与事件要读真实属性（不只是文本）。
     return { type: String(node.type), props: node.props || {}, children: node.children.map(renderNode) }
@@ -173,7 +158,6 @@ export function loadSlots(configOverride = null, extra = {}) {
   const renderRounds = async (Component, props, rounds) => {
     let tree = null
     for (let round = 0; round < rounds; round += 1) {
-      cursor = 0
       dirty = false
       effects = []
       tree = renderNode(React.createElement(Component, props))
@@ -190,9 +174,8 @@ export function loadSlots(configOverride = null, extra = {}) {
    * 的 B 继承 A 的 state（例如设置页的 load 顶掉 Panel 的 useVisible）——冒烟会假绿。
    */
   const mount = async (Component, props, rounds = 8) => {
-    states.length = 0
-    refs.length = 0
-    effectDeps.length = 0
+    frames.clear()
+    frame = makeFrame()
     return renderRounds(Component, props, rounds)
   }
 

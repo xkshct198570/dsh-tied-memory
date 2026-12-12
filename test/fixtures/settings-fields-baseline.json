@@ -1,5 +1,5 @@
 {
- "note": "2026-12-12 重构前实测快照：16 组 / 94 字段的 id/kind/值/禁用/占位/边界/选项/描述关联 + 组内文案键顺序。由 test/client/settings-fields-snapshot.test.mjs 逐项比对；改字段必须同时改本文件并写明理由。",
+ "note": "2026-12-12 重构前实测快照（旧 bundle 生成）：16 组 / 96 字段的 id/kind/值/禁用/占位/边界/选项/描述关联，加上每组“字段说明文案键”的顺序。由 test/client/settings-fields-snapshot.test.mjs 逐项比对；改字段必须同时改本文件并写明理由。",
  "groups": [
   {
    "key": "settings.groupRecall",
@@ -102,7 +102,22 @@
     }
    ],
    "copyKeys": [
-    "settings.recallEnabledsettings.effectInstantsettings.recallEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.maxHitssettings.effectInstantsettings.maxHitsDescsettings.defaultValuesettings.badgeGeneralsettings.charBudgetsettings.effectInstantsettings.charBudgetDescsettings.defaultValuesettings.badgeGeneralsettings.intentBudgetsettings.effectInstantsettings.intentBudgetDescsettings.defaultValuesettings.badgeGeneralsettings.minRelsettings.effectInstantsettings.minRelDescsettings.defaultValuesettings.badgeGeneralsettings.recallTimeoutsettings.effectReloadsettings.recallTimeoutDescsettings.defaultValuesettings.badgeGeneralsettings.injectLevelssettings.effectInstantsettings.injectLevelsDescsettings.defaultValuesettings.badgeGeneralsettings.showSourcessettings.effectInstantsettings.showSourcesDescsettings.defaultValuesettings.badgeGeneral"
+    "settings.recallEnabled",
+    "settings.recallEnabledDesc",
+    "settings.maxHits",
+    "settings.maxHitsDesc",
+    "settings.charBudget",
+    "settings.charBudgetDesc",
+    "settings.intentBudget",
+    "settings.intentBudgetDesc",
+    "settings.minRel",
+    "settings.minRelDesc",
+    "settings.recallTimeout",
+    "settings.recallTimeoutDesc",
+    "settings.injectLevels",
+    "settings.injectLevelsDesc",
+    "settings.showSources",
+    "settings.showSourcesDesc"
    ]
   },
   {
@@ -230,7 +245,27 @@
     }
    ],
    "copyKeys": [
-    "settings.embedEnabledsettings.effectReloadsettings.embedEnabledDescsettings.defaultValuesettings.badgeNeedsConfigsettings.embedEndpointsettings.effectReloadsettings.embedEndpointDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedModelsettings.effectReloadsettings.embedModelDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedBatchsettings.effectReloadsettings.embedBatchDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedTimeoutsettings.effectReloadsettings.embedTimeoutDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedQueryTimeoutsettings.effectInstantsettings.embedQueryTimeoutDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedKeepAlivesettings.effectInstantsettings.embedKeepAliveDescsettings.defaultValuesettings.badgeNeedsConfigsettings.embedWarmMinutessettings.effectInstantsettings.embedWarmMinutesDescsettings.defaultValuesettings.badgeNeedsConfigsettings.embedMinCossettings.effectInstantsettings.embedMinCosDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedBackfillBatchessettings.effectReloadsettings.embedBackfillBatchesDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedNote"
+    "settings.embedEnabled",
+    "settings.embedEnabledDesc",
+    "settings.embedEndpoint",
+    "settings.embedEndpointDesc",
+    "settings.embedModel",
+    "settings.embedModelDesc",
+    "settings.embedBatch",
+    "settings.embedBatchDesc",
+    "settings.embedTimeout",
+    "settings.embedTimeoutDesc",
+    "settings.embedQueryTimeout",
+    "settings.embedQueryTimeoutDesc",
+    "settings.embedKeepAlive",
+    "settings.embedKeepAliveDesc",
+    "settings.embedWarmMinutes",
+    "settings.embedWarmMinutesDesc",
+    "settings.embedMinCos",
+    "settings.embedMinCosDesc",
+    "settings.embedBackfillBatches",
+    "settings.embedBackfillBatchesDesc",
+    "settings.embedNote"
    ]
   },
   {
@@ -366,7 +401,24 @@
     }
    ],
    "copyKeys": [
-    "settings.writeEnabledsettings.effectInstantsettings.writeEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.reviewModesettings.effectInstantshadowautosettings.reviewModeDescsettings.defaultValuesettings.badgeGeneralsettings.maxCharssettings.effectInstantsettings.maxCharsDescsettings.defaultValuesettings.badgeGeneralsettings.dailyCapsettings.effectInstantsettings.dailyCapDescsettings.defaultValuesettings.badgeGeneralsettings.searchFeedsettings.effectInstantsettings.searchFeedDescsettings.defaultValuesettings.badgeGeneralsettings.recommendsettings.searchTtlHourssettings.effectInstantsettings.searchTtlHoursDescsettings.defaultValuesettings.badgeGeneralsettings.judgesettings.effectInstantrulesllmsettings.judgeDescsettings.defaultValuesettings.badgeGeneralsettings.ignorePatternssettings.effectReloadsettings.ignorePatternsDescsettings.defaultValuesettings.badgeGeneralsettings.writeModelsettings.effectReloadsettings.writeModelDescsettings.defaultValuesettings.badgeGeneralsettings.depUnmet"
+    "settings.writeEnabled",
+    "settings.writeEnabledDesc",
+    "settings.reviewMode",
+    "settings.reviewModeDesc",
+    "settings.maxChars",
+    "settings.maxCharsDesc",
+    "settings.dailyCap",
+    "settings.dailyCapDesc",
+    "settings.searchFeed",
+    "settings.searchFeedDesc",
+    "settings.searchTtlHours",
+    "settings.searchTtlHoursDesc",
+    "settings.judge",
+    "settings.judgeDesc",
+    "settings.ignorePatterns",
+    "settings.ignorePatternsDesc",
+    "settings.writeModel",
+    "settings.writeModelDesc"
    ]
   },
   {
@@ -398,7 +450,10 @@
     }
    ],
    "copyKeys": [
-    "settings.toolsEnabledsettings.effectInstantsettings.toolsEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.toolsMaxWritesPerTurnsettings.effectInstantsettings.toolsMaxWritesPerTurnDescsettings.defaultValuesettings.badgeGeneral"
+    "settings.toolsEnabled",
+    "settings.toolsEnabledDesc",
+    "settings.toolsMaxWritesPerTurn",
+    "settings.toolsMaxWritesPerTurnDesc"
    ]
   },
   {
@@ -464,7 +519,14 @@
     }
    ],
    "copyKeys": [
-    "settings.identityModesettings.effectInstantautofixedsettings.identityModeDescsettings.defaultValuesettings.badgeGeneralsettings.identityUserIdsettings.effectInstantsettings.identityAutoNotesettings.defaultValuesettings.badgeGeneralsettings.identityRoleIdsettings.effectInstantsettings.identityRoleIdDescsettings.defaultValuesettings.badgeGeneralsettings.identityWorkspacesettings.effectInstantsettings.identityWorkspaceDescsettings.defaultValuesettings.badgeGeneral"
+    "settings.identityMode",
+    "settings.identityModeDesc",
+    "settings.identityUserId",
+    "settings.identityAutoNote",
+    "settings.identityRoleId",
+    "settings.identityRoleIdDesc",
+    "settings.identityWorkspace",
+    "settings.identityWorkspaceDesc"
    ]
   },
   {
@@ -594,7 +656,28 @@
     }
    ],
    "copyKeys": [
-    "settings.rulesEnabledsettings.effectInstantsettings.rulesEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.rulesDirsettings.effectReloadsettings.rulesDirDescsettings.defaultValuesettings.badgeLocalsettings.rulesRequireGitsettings.effectReloadsettings.rulesRequireGitDescsettings.defaultValuesettings.badgeLocalsettings.rulesAskModesettings.effectReloadsettings.rulesAskPanelChatsettings.rulesAskPanelsettings.rulesAskOffsettings.rulesAskModeDescsettings.defaultValuesettings.badgeGeneralsettings.rulesLlmsettings.effectInstantsettings.rulesLlmDescsettings.defaultValuesettings.badgeNeedsConfigsettings.recommendsettings.rulesMaxProposalssettings.effectReloadsettings.rulesMaxProposalsDescsettings.defaultValuesettings.badgeGeneralsettings.rulesGuardStrictsettings.effectReloadsettings.rulesGuardStrictDescsettings.defaultValuesettings.badgeGeneralsettings.rulesMirrorAutosettings.effectReloadsettings.rulesMirrorAutoDescsettings.defaultValuesettings.badgeLocalsettings.rulesAskCooldownDayssettings.effectReloadsettings.rulesAskCooldownDaysDescsettings.defaultValuesettings.badgeGeneralsettings.rulesConfigLayerNote"
+    "settings.rulesEnabled",
+    "settings.rulesEnabledDesc",
+    "settings.rulesDir",
+    "settings.rulesDirDesc",
+    "settings.rulesRequireGit",
+    "settings.rulesRequireGitDesc",
+    "settings.rulesAskMode",
+    "settings.rulesAskPanelChat",
+    "settings.rulesAskPanel",
+    "settings.rulesAskOff",
+    "settings.rulesAskModeDesc",
+    "settings.rulesLlm",
+    "settings.rulesLlmDesc",
+    "settings.rulesMaxProposals",
+    "settings.rulesMaxProposalsDesc",
+    "settings.rulesGuardStrict",
+    "settings.rulesGuardStrictDesc",
+    "settings.rulesMirrorAuto",
+    "settings.rulesMirrorAutoDesc",
+    "settings.rulesAskCooldownDays",
+    "settings.rulesAskCooldownDaysDesc",
+    "settings.rulesConfigLayerNote"
    ]
   },
   {
@@ -664,7 +747,14 @@
     }
    ],
    "copyKeys": [
-    "settings.backendModesettings.effectReloadlocalhttphybridsettings.backendModeDescsettings.defaultValuesettings.badgeGeneralsettings.backendIdsettings.effectReloadsettings.backendIdDescsettings.defaultValuesettings.badgeGeneralsettings.backendUrlsettings.effectReloadsettings.backendUrlDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.backendTimeoutsettings.effectReloadsettings.backendTimeoutDescsettings.defaultValuesettings.badgeNeedsConfig"
+    "settings.backendMode",
+    "settings.backendModeDesc",
+    "settings.backendId",
+    "settings.backendIdDesc",
+    "settings.backendUrl",
+    "settings.backendUrlDesc",
+    "settings.backendTimeout",
+    "settings.backendTimeoutDesc"
    ]
   },
   {
@@ -774,7 +864,20 @@
     }
    ],
    "copyKeys": [
-    "settings.syncEnabledsettings.effectInstantsettings.syncEnabledDescsettings.defaultValuesettings.badgeNeedsConfigsettings.recommendsettings.syncModesettings.effectInstantoffpushpullbothsettings.syncModeDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncIntervalsettings.effectReloadsettings.syncIntervalDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncHttpTimeoutsettings.effectInstantsettings.syncHttpTimeoutDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncBatchsettings.effectInstantsettings.syncBatchDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncBridgeUrlsettings.effectReloadsettings.syncBridgeUrlDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncDryRunsettings.effectInstantsettings.syncDryRunDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmet"
+    "settings.syncEnabled",
+    "settings.syncEnabledDesc",
+    "settings.syncMode",
+    "settings.syncModeDesc",
+    "settings.syncInterval",
+    "settings.syncIntervalDesc",
+    "settings.syncHttpTimeout",
+    "settings.syncHttpTimeoutDesc",
+    "settings.syncBatch",
+    "settings.syncBatchDesc",
+    "settings.syncBridgeUrl",
+    "settings.syncBridgeUrlDesc",
+    "settings.syncDryRun",
+    "settings.syncDryRunDesc"
    ]
   },
   {
@@ -854,7 +957,19 @@
     }
    ],
    "copyKeys": [
-    "settings.reflectEnabledsettings.effectReloadsettings.reflectEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.recommendsettings.reflectModelsettings.effectReloadsettings.reflectModelDescsettings.defaultValuesettings.badgeGeneralsettings.idleMinutessettings.effectReloadsettings.idleMinutesDescsettings.defaultValuesettings.badgeGeneralsettings.maxItemssettings.effectInstantsettings.maxItemsDescsettings.defaultValuesettings.badgeGeneralsettings.maxRunsPerDaysettings.effectReloadsettings.maxRunsPerDayDescsettings.defaultValuesettings.badgeGeneralsettings.maintenanceWindowssettings.effectInstantsettings.maintenanceWindowsDescsettings.defaultValuesettings.badgeGeneralsettings.maintenanceWindowsNote"
+    "settings.reflectEnabled",
+    "settings.reflectEnabledDesc",
+    "settings.reflectModel",
+    "settings.reflectModelDesc",
+    "settings.idleMinutes",
+    "settings.idleMinutesDesc",
+    "settings.maxItems",
+    "settings.maxItemsDesc",
+    "settings.maxRunsPerDay",
+    "settings.maxRunsPerDayDesc",
+    "settings.maintenanceWindows",
+    "settings.maintenanceWindowsDesc",
+    "settings.maintenanceWindowsNote"
    ]
   },
   {
@@ -1088,9 +1203,43 @@
     }
    ],
    "copyKeys": [
-    "settings.wrapEnabledsettings.effectInstantsettings.wrapEnabledDesc",
-    "settings.wrapCostNotesettings.defaultValuesettings.badgeGeneralsettings.wrapExplicitsettings.effectInstantsettings.wrapExplicitDescsettings.defaultValuesettings.badgeGeneralsettings.wrapAutoCostAcksettings.effectInstantsettings.wrapAutoCostAckDesc",
-    "settings.wrapAutoCostAckNotesettings.defaultValuesettings.badgeGeneralsettings.wrapIdlesettings.effectInstantsettings.wrapIdleDescsettings.defaultValuesettings.badgeGeneralsettings.wrapDisposedsettings.effectInstantsettings.wrapDisposedDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIdleMinutessettings.effectReloadsettings.wrapIdleMinutesDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxItemssettings.effectInstantsettings.wrapMaxItemsDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxRunsPerDaysettings.effectReloadsettings.wrapMaxRunsPerDayDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxQueuedsettings.effectInstantsettings.wrapMaxQueuedDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIngestModesettings.effectInstantsettings.wrapIngestAutosettings.wrapIngestReviewsettings.wrapIngestModeDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIngestMinConfidencesettings.effectInstantsettings.wrapIngestMinConfidenceDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIngestDropTasksettings.effectInstantsettings.wrapIngestDropTaskDescsettings.defaultValuesettings.badgeGeneralsettings.wrapReportsettings.effectInstantsettings.wrapReportDescsettings.defaultValuesettings.badgeGeneralsettings.wrapModelsettings.effectReloadsettings.wrapModelDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxMaterialCharssettings.effectReloadsettings.wrapMaxMaterialCharsDescsettings.defaultValuesettings.badgeGeneralsettings.wrapSpoolTtlHourssettings.effectReloadsettings.wrapSpoolTtlHoursDescsettings.defaultValuesettings.badgeLocalsettings.wrapRetentionDayssettings.effectReloadsettings.wrapRetentionDaysDescsettings.defaultValuesettings.badgeLocalsettings.wrapTimeoutMssettings.effectReloadsettings.wrapTimeoutMsDescsettings.defaultValuesettings.badgeGeneralsettings.wrapNote"
+    "settings.wrapEnabled",
+    "settings.wrapExplicit",
+    "settings.wrapExplicitDesc",
+    "settings.wrapAutoCostAck",
+    "settings.wrapIdle",
+    "settings.wrapIdleDesc",
+    "settings.wrapDisposed",
+    "settings.wrapDisposedDesc",
+    "settings.wrapIdleMinutes",
+    "settings.wrapIdleMinutesDesc",
+    "settings.wrapMaxItems",
+    "settings.wrapMaxItemsDesc",
+    "settings.wrapMaxRunsPerDay",
+    "settings.wrapMaxRunsPerDayDesc",
+    "settings.wrapMaxQueued",
+    "settings.wrapMaxQueuedDesc",
+    "settings.wrapIngestMode",
+    "settings.wrapIngestAuto",
+    "settings.wrapIngestReview",
+    "settings.wrapIngestModeDesc",
+    "settings.wrapIngestMinConfidence",
+    "settings.wrapIngestMinConfidenceDesc",
+    "settings.wrapIngestDropTask",
+    "settings.wrapIngestDropTaskDesc",
+    "settings.wrapReport",
+    "settings.wrapReportDesc",
+    "settings.wrapModel",
+    "settings.wrapModelDesc",
+    "settings.wrapMaxMaterialChars",
+    "settings.wrapMaxMaterialCharsDesc",
+    "settings.wrapSpoolTtlHours",
+    "settings.wrapSpoolTtlHoursDesc",
+    "settings.wrapRetentionDays",
+    "settings.wrapRetentionDaysDesc",
+    "settings.wrapTimeoutMs",
+    "settings.wrapTimeoutMsDesc",
+    "settings.wrapNote"
    ]
   },
   {
@@ -1146,8 +1295,14 @@
     }
    ],
    "copyKeys": [
-    "settings.autoMemoryEnabledsettings.effectInstantsettings.autoMemoryEnabledDesc",
-    "settings.autoMemoryCostNotesettings.defaultValuesettings.badgeGeneralsettings.autoMemoryRetentionsettings.effectReloadsettings.autoMemoryRetentionDescsettings.defaultValuesettings.badgeGeneralsettings.autoMemoryMaxPerRunsettings.effectInstantsettings.autoMemoryMaxPerRunDescsettings.defaultValuesettings.badgeGeneralsettings.autoMemoryModelsettings.effectReloadsettings.autoMemoryModelDescsettings.defaultValuesettings.badgeGeneralsettings.autoMemoryNote"
+    "settings.autoMemoryEnabled",
+    "settings.autoMemoryRetention",
+    "settings.autoMemoryRetentionDesc",
+    "settings.autoMemoryMaxPerRun",
+    "settings.autoMemoryMaxPerRunDesc",
+    "settings.autoMemoryModel",
+    "settings.autoMemoryModelDesc",
+    "settings.autoMemoryNote"
    ]
   },
   {
@@ -1179,7 +1334,10 @@
     }
    ],
    "copyKeys": [
-    "settings.consolidateEnabledsettings.effectInstantsettings.consolidateEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.consolidateIntervalsettings.effectReloadsettings.consolidateIntervalDescsettings.defaultValuesettings.badgeGeneral"
+    "settings.consolidateEnabled",
+    "settings.consolidateEnabledDesc",
+    "settings.consolidateInterval",
+    "settings.consolidateIntervalDesc"
    ]
   },
   {
@@ -1223,8 +1381,11 @@
     }
    ],
    "copyKeys": [
-    "settings.privacyRedactsettings.effectInstantsettings.privacyRedactDescsettings.defaultValuesettings.badgeGeneralsettings.privacyRetentionsettings.effectDailysettings.privacyRetentionDesc",
-    "settings.privacyDangersettings.defaultValuesettings.badgeLocalsettings.jobPayloadTtlDayssettings.effectReloadsettings.jobPayloadTtlDaysDescsettings.defaultValuesettings.badgeLocal"
+    "settings.privacyRedact",
+    "settings.privacyRedactDesc",
+    "settings.privacyRetention",
+    "settings.jobPayloadTtlDays",
+    "settings.jobPayloadTtlDaysDesc"
    ]
   },
   {
@@ -1256,7 +1417,10 @@
     }
    ],
    "copyKeys": [
-    "settings.edgesDiffusionsettings.effectInstantsettings.edgesDiffusionDescsettings.defaultValuesettings.badgeGeneralsettings.edgesMinConfsettings.effectInstantsettings.edgesMinConfDescsettings.defaultValuesettings.badgeGeneral"
+    "settings.edgesDiffusion",
+    "settings.edgesDiffusionDesc",
+    "settings.edgesMinConf",
+    "settings.edgesMinConfDesc"
    ]
   },
   {
@@ -1326,7 +1490,18 @@
     }
    ],
    "copyKeys": [
-    "settings.pollMssettings.effectInstantsettings.pollMsDescsettings.defaultValuesettings.badgeLocalsettings.allowRemotesettings.effectInstantsettings.allowRemoteDescsettings.defaultValuesettings.badgeLocalsettings.panelTabsettings.effectInstanttab.overviewtab.memorytab.rulestab.recalltab.writestab.settingssettings.panelTabDescsettings.defaultValuesettings.badgeLocal"
+    "settings.pollMs",
+    "settings.pollMsDesc",
+    "settings.allowRemote",
+    "settings.allowRemoteDesc",
+    "settings.panelTab",
+    "tab.overview",
+    "tab.memory",
+    "tab.rules",
+    "tab.recall",
+    "tab.writes",
+    "tab.settings",
+    "settings.panelTabDesc"
    ]
   },
   {
@@ -1412,7 +1587,17 @@
     }
    ],
    "copyKeys": [
-    "settings.logLevelsettings.effectInstanterrorwarninfodebugsettings.logLevelDescsettings.defaultValuesettings.badgeGeneralsettings.workersettings.effectInstantsettings.workerDescsettings.defaultValuesettings.badgeLocalsettings.traceIdsettings.effectInstantsettings.traceIdDescsettings.defaultValuesettings.badgeGeneralsettings.singleInstanceLocksettings.effectInstantsettings.singleInstanceLockDescsettings.defaultValuesettings.badgeLocalsettings.keeperHandlerTimeoutMssettings.effectInstantsettings.keeperHandlerTimeoutMsDescsettings.defaultValuesettings.badgeLocalsettings.restartNote"
+    "settings.logLevel",
+    "settings.logLevelDesc",
+    "settings.worker",
+    "settings.workerDesc",
+    "settings.traceId",
+    "settings.traceIdDesc",
+    "settings.singleInstanceLock",
+    "settings.singleInstanceLockDesc",
+    "settings.keeperHandlerTimeoutMs",
+    "settings.keeperHandlerTimeoutMsDesc",
+    "settings.restartNote"
    ]
   }
  ]

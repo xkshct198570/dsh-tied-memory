@@ -10,27 +10,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { CLIENT, LANGS, dicts, ROOT as HELPERS_ROOT } from './source-helpers.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const CLIENT = fs.readFileSync(path.join(ROOT, 'lib/client.js'), 'utf8')
-const LANGS = ['zh', 'en', 'ja']
-
-function flatten(node, prefix = '') {
-  const out = {}
-  for (const [key, value] of Object.entries(node)) {
-    const dotted = prefix ? `${prefix}.${key}` : key
-    if (value && typeof value === 'object' && !Array.isArray(value)) Object.assign(out, flatten(value, dotted))
-    else out[dotted] = value
-  }
-  return out
-}
-
-function locale(lang) {
-  return flatten(JSON.parse(fs.readFileSync(path.join(ROOT, 'locale', `${lang}.json`), 'utf8')))
-}
-
-const dicts = Object.fromEntries(LANGS.map((lang) => [lang, locale(lang)]))
+const ROOT = HELPERS_ROOT
 
 test('五页签 id 都在 TABS 中', () => {
   for (const id of ['overview', 'memory', 'recall', 'writes', 'settings']) {
@@ -364,8 +346,9 @@ test('设置项元数据单处定义：71 叶子默认值对齐 config.js', () =
 test('三层叶子设置卡 id 与元数据映射对齐（wrap.ingest.*）', () => {
   assert.ok(CLIENT.includes("out['wm-' + key.split('.').join('-')] = meta"),
     '元数据 id 必须把全部分段用 - 连接（否则三层叶子查不到默认值/徽标）')
-  for (const key of ['ingest-mode', 'ingest-minConfidence', 'ingest-dropTaskInstructions']) {
-    assert.ok(CLIENT.includes(`idOf('wrap', '${key}')`), `设置卡 id 缺少 ${key}`)
+  // S2 起字段 id 直接写在 spec 上（不再 idOf(...) 手工拼）；三层叶子仍用 - 连接，历史 DOM 契约不变。
+  for (const id of ['wm-wrap-ingest-mode', 'wm-wrap-ingest-minConfidence', 'wm-wrap-ingest-dropTaskInstructions']) {
+    assert.ok(CLIENT.includes(`id: '${id}'`), `设置卡 id 缺少 ${id}`)
   }
 })
 
@@ -437,7 +420,9 @@ test('SwitchCard/FieldCard 渲染默认值、通用/本机/需配置徽标与依
   assert.equal(dicts.zh['settings.badgeLocal'], '本机')
   assert.equal(dicts.zh['settings.badgeNeedsConfig'], '需配置')
   assert.match(CLIENT, /depReasonOf\(meta\)/, '缺少依赖满足性判定')
-  assert.match(CLIENT, /disabled: Boolean\(opt\.disabled\) \|\| meta\.disabled/, '依赖未满足时控件未置灰')
+  // S2 起置灰由两处合成：meta.dependsOn（配置依赖）+ spec.disabledWhen（如 identity.mode=auto）。
+  assert.match(CLIENT, /const disabled = meta\.disabled \|\| disabledBySpec\(spec\)/, '依赖未满足时控件未置灰')
+  assert.match(CLIENT, /const disabledBySpec = \(spec\) =>/, '缺少 spec.disabledWhen 判定')
 })
 
 test('14 组顶部场景句三语齐全且不与标题重复（含语义召回）', () => {
@@ -452,18 +437,19 @@ test('14 组顶部场景句三语齐全且不与标题重复（含语义召回�
       assert.ok(value.trim().length >= 10, `${lang} 的 ${descKey} 太短`)
       assert.notEqual(value, dicts[lang][`settings.group${group}`], `${lang} 的 ${descKey} 只是标题复述`)
     }
-    assert.ok(CLIENT.includes(`t('${descKey}')`), `设置页未渲染 ${descKey}`)
+    // S2 起组标题/说明由 settingsGroupTitleKey(group) + 'Desc' 派生（同一事实只留一处）。
+    assert.ok(CLIENT.includes("t(titleKey + 'Desc')"), `设置页未从 titleKey 派生 ${descKey}`)
   }
   // 语义召回组已解封（补完 S2）：文案与渲染都必须存在。
   for (const lang of LANGS) {
     assert.equal(typeof dicts[lang]['settings.groupEmbedDesc'], 'string', `${lang} 缺语义召回组文案`)
   }
-  assert.equal(CLIENT.includes("t('settings.groupEmbedDesc')"), true, '语义召回组必须渲染')
+  assert.ok(CLIENT.includes("'embed', 'rules', 'reflect'"), '语义召回组必须在档位里（否则整组不渲染）')
 })
 
 test('三个无控件字段补齐：backend.id / sync.bridgeUrl / sync.dryRun', () => {
   for (const [group, key] of [['backend', 'id'], ['sync', 'bridgeUrl'], ['sync', 'dryRun']]) {
-    assert.ok(CLIENT.includes(`idOf('${group}', '${key}')`), `${group}.${key} 仍无控件`)
+    assert.ok(CLIENT.includes(`id: 'wm-${group}-${key}'`), `${group}.${key} 仍无控件`)
   }
   const start = CLIENT.indexOf('function normalizeConfig(config) {')
   const end = CLIENT.indexOf('function configIssue(draft) {', start)
@@ -608,10 +594,11 @@ test('记忆库归档/编辑二次确认；详情抽屉补证据(origin)与 1 �
 })
 
 test('设置页引用的 settings.* 键三语齐全（防拼错）', () => {
-  const start = CLIENT.indexOf('// >>> settings:contract')
-  const end = CLIENT.indexOf('// ------------------------------------------------------------------- css', start)
-  const body = CLIENT.slice(start, end)
-  const used = new Set([...body.matchAll(/t\('(settings\.[A-Za-z0-9_.]+)'/g)].map((m) => m[1]))
+  // 边界正则：`ctx.slots.inject('settings.section'` 结尾的 t 会被 `t\('` 误命中，必须要求前面不是标识符字符。
+  // `t('settings.summary.' + key)` 这类动态前缀会提取出以 '.' 结尾的假键；真键由 settings-ia 用例覆盖。
+  const used = new Set([...CLIENT.matchAll(/(?<![A-Za-z0-9_$])t\('(settings\.[A-Za-z0-9_.]+)'/g)]
+    .map((m) => m[1])
+    .filter((key) => !key.endsWith('.')))
   assert.ok(used.size >= 40, `设置页只引用 ${used.size} 个 settings 键`)
   for (const key of used) {
     for (const lang of LANGS) {
@@ -632,7 +619,8 @@ test('R9-07 收尾：记忆详情错误态可重试；设置页有配置层键 N
   assert.ok(CLIENT.includes('}, [id, reloadTick])'), '详情重载 effect 未随 reloadTick 重跑')
   // 配置层键 Note：三语都有，且在规则分组里渲染。
   for (const lang of LANGS) assert.ok(String(dicts[lang]['settings.rulesConfigLayerNote'] || '').trim(), `${lang} 缺配置层键说明`)
-  assert.ok(CLIENT.includes("t('settings.rulesConfigLayerNote')"), '设置页未渲染配置层键 Note')
+  assert.ok(CLIENT.includes("'settings.rulesConfigLayerNote'"), '设置页未登记配置层键 Note')
+  assert.ok(CLIENT.includes('SETTINGS_GROUP_NOTES'), '缺少组级备注表（Note 按组登记，避免每条 builder 手传）')
   for (const key of ['rules.renderAgents', 'rules.injectChars', 'rules.createAgentsIfMissing']) {
     assert.ok(String(dicts.zh['settings.rulesConfigLayerNote']).includes(key), `Note 未点名 ${key}`)
   }
@@ -686,31 +674,7 @@ test('WP1 推荐开启徽标：四个需外部条件的开关带 recommend，bad
   }
   assert.ok(CLIENT.includes("recommend: meta && meta.recommend ? t('settings.recommend') : undefined"), '推荐标记未进卡片元数据')
   assert.match(CLIENT, /recommendChip/, '缺少推荐徽标样式')
-  assert.match(CLIENT, /recommend: !checked \? meta\.recommend : undefined/, '已开启的开关仍挂「推荐开启」')
-})
-
-test('WP2 设置信息架构：顺序固定、首屏四组展开、其余默认收起、布局根因修复', () => {
-  // 补完 S2：语义召回组在 recall 之后、write 之前，顺序固定（面板展开态按此名单持久化）。
-  assert.match(CLIENT, /const SETTINGS_GROUP_ORDER = Object\.freeze\(\[\s*'recall', 'embed', 'write', 'tools', 'identity', 'rules', 'backend', 'sync',\s*'reflect', 'wrap', 'autoMemory', 'consolidate', 'privacy', 'edges', 'panel', 'advanced',\s*\]\)/)
-  assert.match(CLIENT, /SETTINGS_GROUP_ORDER\.map\(\(key\) => \(groupNodes\[key\]/, '未按顺序渲染分组')
-  assert.match(CLIENT, /h\(React\.Fragment, \{ key \}, groupNodes\[key\]\(\)\)/, '分组列表缺稳定 key')
-  // 折叠卡自己取文案：调用方必须注入 t，否则首渲染就 ReferenceError。
-  assert.equal((CLIENT.match(/t, titleKey: 'settings\.group/g) || []).length, 17,
-    '16 个网格分组（含语义召回/日常自动记忆）+ 危险区都必须注入 t')
-  assert.match(CLIENT, /t, titleKey: 'settings\.groupRecall'/)
-  assert.match(CLIENT, /SETTINGS_CORE_GROUP_KEYS = new Set\(\[\s*'settings\.groupRecall', 'settings\.groupWrite', 'settings\.groupIdentity', 'settings\.groupRules',\s*\]\)/)
-  assert.match(CLIENT, /function readGroupOpen\(/, '缺展开状态读取')
-  assert.match(CLIENT, /function writeGroupOpen\(/, '缺展开状态持久化')
-  assert.match(CLIENT, /titleKey === 'settings\.groupDanger'/, '危险区未强制展开')
-  // 危险区调用必须也传 titleKey/t：只传 title 会让 alwaysOpen 判定失败并调用未注入的 t（R11 白屏根因）。
-  assert.match(CLIENT, /t, titleKey: 'settings\.groupDanger'/, '危险区分组卡缺 titleKey/t')
-  // 布局根因：input 不再继承 flex-basis；grid 不再 stretch。
-  assert.match(CLIENT, /fieldInput: \{\s*flex: '0 0 auto', width: '100%'/, 'input 仍会被 column flex-basis 拉高')
-  assert.match(CLIENT, /groupGrid: \{\s*display: 'grid', gridTemplateColumns: 'repeat\(auto-fit, minmax\(260px, 1fr\)\)',\s*gap: '10px', alignItems: 'start',/, 'grid 仍会拉伸空卡')
-  assert.match(CLIENT, /settingCard: \{[\s\S]{0,220}?alignSelf: 'start'/, '设置卡未禁止拉伸')
-  assert.match(CLIENT, /numberInput: \{[^}]*maxWidth: '180px'/, '数值输入未限宽')
-  assert.ok(CLIENT.includes("'aria-controls': 'settings-group-' + titleKey + '-body'"), '折叠卡缺 aria-controls 关联')
-  assert.ok(CLIENT.includes("id: alwaysOpen ? undefined : 'settings-group-' + titleKey + '-body'"), '折叠卡内容区缺 id 关联')
+  assert.match(CLIENT, /recommend: value === true \? undefined : meta\.recommend/, '已开启的开关仍挂「推荐开启」')
 })
 
 test('WP3 说明书：MD 真源生成块一致、页头按钮与抽屉键盘契约、术语表入口', () => {

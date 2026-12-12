@@ -28,6 +28,12 @@ const META_KEYS = new Set([
   'settings.badgeGeneral', 'settings.badgeLocal', 'settings.badgeNeedsConfig', 'settings.recommend',
   'settings.effectInstant', 'settings.effectReload', 'settings.effectDaily', 'settings.depUnmet',
 ])
+/** 新 UI 外壳文案（已改/恢复默认/匹配数/搜索）：不是字段说明，不进快照。 */
+const CHROME_KEYS = new Set([
+  'settings.changed', 'settings.resetField', 'settings.changedCount', 'settings.matchCount',
+  'settings.groupSummary', 'settings.searchPlaceholder', 'settings.searchLabel', 'settings.searchClear',
+  'settings.searchEmpty',
+])
 
 /** 找某组的折叠内容区（GroupCard 渲染的 div，id 由 titleKey 拼出）。 */
 function findGroupBody(tree, titleKey) {
@@ -70,18 +76,22 @@ function collectFields(body) {
   return out
 }
 
-/** 组内文案键顺序（label/desc/note/选项文案），用来锁“字段说明没被搬家丢掉”。 */
+/** 文本叶子（DOM 顺序）：treeText 会把所有叶子直接拼成一串，定位不到“哪条是 label”。 */
+function textLeaves(node, out = []) {
+  if (node === null || node === undefined || node === false) return out
+  if (Array.isArray(node)) { node.forEach((n) => textLeaves(n, out)); return out }
+  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out }
+  if (node.text !== undefined) { out.push(String(node.text)); return out }
+  for (const child of node.children || []) textLeaves(child, out)
+  return out
+}
+
+/** 组内文案键顺序（label/desc/note），用来锁“字段说明没被搬家丢掉”。 */
 function collectCopyKeys(body) {
-  const lines = treeText(body).split('\n').map((s) => s.trim()).filter(Boolean)
-  const keys = []
-  for (const line of lines) {
-    for (const token of line.split(/\s+/)) {
-      if (!/^[a-z][A-Za-z0-9]*\.[A-Za-z0-9][A-Za-z0-9.]*$/.test(token)) continue
-      if (META_KEYS.has(token)) continue
-      keys.push(token)
-    }
-  }
-  return keys
+  return textLeaves(body)
+    .map((s) => s.trim())
+    .filter((s) => /^[a-z][A-Za-z0-9]*\.[A-Za-z0-9][A-Za-z0-9.]*$/.test(s))
+    .filter((s) => !META_KEYS.has(s) && !CHROME_KEYS.has(s))
 }
 
 test('设置页字段契约：16 组 96 字段与重构前快照逐项一致（含标签/边界/选项/说明）', async () => {
