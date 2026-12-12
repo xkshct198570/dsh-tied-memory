@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T19:46:19.480Z",
+  "generatedAt": "2026-12-12T19:49:14.561Z",
   "thresholds": {
     "plan": 800,
     "freeze": 1200,
@@ -276,7 +276,7 @@
     "test/integration/session-wrap-host.test.mjs": 105,
     "test/integration/startup-kick.test.mjs": 61,
     "test/integration/tools-host.test.mjs": 45,
-    "test/integration/wrap-token-e2e.test.mjs": 78,
+    "test/integration/wrap-token-e2e.test.mjs": 79,
     "test/lifecycle/rules-selfheal.test.mjs": 228,
     "test/lifecycle/smoke.test.mjs": 23,
     "test/sync/backend-http.test.mjs": 154,

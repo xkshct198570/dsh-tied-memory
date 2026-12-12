@@ -86,6 +86,7 @@ test('W-01 E2E：run token 落到 status 与报告 Markdown', async (t) => {
 
   const status = await (await fetch(base + '/whale-memory/api/wrap/status')).json()
   assert.deepEqual(status.latest.tokens, { in: 11, out: 4, cacheRead: 2, cacheWrite: null, total: 17 })
+  assert.deepEqual(status.recent[0].tokens, status.latest.tokens, 'recent 与 latest 同口径')
 
   assert.ok(row.report_path && existsSync(row.report_path), `报告必须落盘：${row.report_path}`)
   const report = readFileSync(row.report_path, 'utf8')
