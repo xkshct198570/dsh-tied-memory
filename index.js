@@ -21,6 +21,7 @@ import { installKeeper } from './src/core/keeper.js'
 import { resolveDbDir } from './src/core/db.js'
 import { installSessionCapture } from './src/host/session-capture.js'
 import { installSessionWrap } from './src/host/session-wrap.js'
+import { installStartupKick } from './src/host/startup-kick.js'
 import { installOutboxWatchdog } from './src/core/hybrid.js'
 import { installEmbedWarmup, installVectorCatchup } from './src/core/embed.js'
 import { defaultRuleRoot, listRules } from './src/core/rule-store.js'
@@ -429,6 +430,11 @@ export function apply(ctx, config) {
   })
 
   ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: PREFIX, handler }), 'whale-memory: routes')
+
+  // W-03 启动补偿：此刻 keeper 的全部 handler（默认 5 + import + wrap）都已注册。
+  // keeper 的 recoverRunningJobs 已把崩溃残留 running 复位 queued；这里主动 drain 一次到期 job，
+  // 否则 wrap 续跑最长要等 10 分钟定时 tick（真机 run=31 实测）。
+  installStartupKick(ctx, { keeper, log })
 
   // backend 生命周期：worker 线程与 SQLite 连接随插件 dispose 收尾。
   // 只销毁本插件自己建的 backend；registerBackend 换进来的外部实现归注入方管。
