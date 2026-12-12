@@ -13,6 +13,7 @@ import { bool, value } from '../../shared/config-values.js'
 import { embedHealth, prefetchQueryVector, vectorHealth } from '../embed.js'
 import { NODE_EXPORT_FIELDS, identityFilter, whereOf } from './base.js'
 import { LAYERS } from '../../shared/layers.js'
+import { charCount } from '../../shared/text-chars.js'
 
 /**
  * hit_ids 解析成命中条数。
@@ -326,13 +327,14 @@ export const queryApi = {
     const prefix = hits.length
       ? '【你想到的旧事】\n' + hits.map((h) => `- ${showSources ? markOf(h) : ''}${String(h.text || '').trim()}`).join('\n')
       : ''
+    const recallChars = charCount(prefix)
     const recallId = audit({
       hitIds: searched.map((h) => h.id),
-      chars: prefix.length,
+      chars: recallChars,
       injected: prefix ? 1 : 0,
     })
     return {
-      ok: true, prefix, chars: prefix.length, hits: hits.length,
+      ok: true, prefix, chars: recallChars, hits: hits.length,
       intent: budget.intent, dropped: trimmed.dropped, clipped: trimmed.clipped,
       // 被等级开关挡掉的数量：面板"命中但未注入"从此能区分"层级不收"与"预算不够"。
       level_filtered: searched.length - allowed.length,

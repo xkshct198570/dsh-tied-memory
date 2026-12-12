@@ -34,6 +34,7 @@ export const DEFAULT_CONFIG = {
   rules: {
     enabled: true, dir: '', requireGit: false, askMode: 'panel+chat', llm: false,
     maxProposals: 20, guardStrict: true, mirrorAuto: true, askCooldownDays: 30,
+    injectChars: 600, summaryBudgetChars: 6000,
   },
   reflect: { enabled: false, model: '', idleMinutes: 30, maxItems: 8, maxRunsPerDay: 24 },
   wrap: {

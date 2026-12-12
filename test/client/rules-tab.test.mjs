@@ -264,9 +264,10 @@ test('rules.* 渲染引用键三语齐全且非空', () => {
   }
 })
 
-test('规则设置组 9 字段：默认值/生效/依赖与 UI 控件齐全', () => {
+test('规则设置组 11 字段：默认值/生效/依赖与 UI 控件齐全', () => {
   const meta = rulesSettingsMeta()
-  assert.equal(Object.keys(meta).length, 9, '规则设置字段数应为 9')
+  // 0.10.7 起 9→11：新增注入预算与摘要预算（字段本就存在于 Config schema，本批只做设置页暴露）。
+  assert.equal(Object.keys(meta).length, 11, '规则设置字段数应为 11')
   const expected = {
     'rules.enabled': [true, 'instant'],
     'rules.dir': ['', 'reload'],
@@ -277,6 +278,8 @@ test('规则设置组 9 字段：默认值/生效/依赖与 UI 控件齐全', ()
     'rules.guardStrict': [true, 'reload'],
     'rules.mirrorAuto': [true, 'reload'],
     'rules.askCooldownDays': [30, 'reload'],
+    'rules.injectChars': [600, 'instant'],
+    'rules.summaryBudgetChars': [6000, 'instant'],
   }
   for (const [key, [def, effect]] of Object.entries(expected)) {
     assert.ok(meta[key], `缺少 ${key}`)
@@ -311,19 +314,22 @@ test('规则设置组 9 字段：默认值/生效/依赖与 UI 控件齐全', ()
   assert.ok(settings.includes("path: ['rules', 'enabled']"), '设置页未接 rules.enabled')
 })
 
-test('normalizeConfig 回读 rules 组 9 字段，configIssue 校验范围', () => {
+test('normalizeConfig 回读 rules 组 11 字段，configIssue 校验范围', () => {
   const normalize = sliceFrom('function normalizeConfig(config) {', '// 字段 spec 是设置页的唯一真源')
   assert.match(normalize, /const rules = cfg\.rules \|\| \{\}/, 'normalizeConfig 未读 cfg.rules')
   for (const field of ['enabled: rules.enabled !== false', "dir: typeof rules.dir === 'string'",
     'requireGit: rules.requireGit === true', 'maxProposals: n(rules.maxProposals, 20)',
     'guardStrict: rules.guardStrict !== false', 'mirrorAuto: rules.mirrorAuto !== false',
-    'askCooldownDays: n(rules.askCooldownDays, 30)']) {
+    'askCooldownDays: n(rules.askCooldownDays, 30)',
+    'injectChars: n(rules.injectChars, 600)', 'summaryBudgetChars: n(rules.summaryBudgetChars, 6000)']) {
     assert.ok(normalize.includes(field), `normalizeConfig 缺 rules 叶子：${field}`)
   }
   assert.match(normalize, /oneOf\(rules\.askMode, \['panel\+chat', 'panel', 'off'\], 'panel\+chat'\)/, 'askMode 枚举兜底错误')
   // 范围校验唯一真源＝spec.bounds（旧 configIssue 的 34 条元组并入 spec，避免“控件 0-20、校验 1-200”两套数）。
   assert.match(CLIENT, /bounds: \[1, 200\][^\n]*\},?\n/, 'maxProposals 未在 spec 登记范围')
   assert.ok(CLIENT.includes("path: ['rules', 'askCooldownDays']") && CLIENT.includes('bounds: [0, 3650]'), 'askCooldownDays 未登记范围')
+  assert.ok(CLIENT.includes("path: ['rules', 'injectChars']") && CLIENT.includes('bounds: [0, 4000]'), 'injectChars 未登记范围')
+  assert.ok(CLIENT.includes("path: ['rules', 'summaryBudgetChars']") && CLIENT.includes('bounds: [200, 20000]'), 'summaryBudgetChars 未登记范围')
   assert.match(CLIENT, /const validateDraft = \(payload\) => \{/, '缺 spec 驱动的范围校验')
 })
 

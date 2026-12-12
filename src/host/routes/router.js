@@ -24,6 +24,7 @@ import { handleNodesReview } from './nodes-review.js'
 import { handleConfigSync } from './config-sync.js'
 import { handleWrap } from './wrap.js'
 import { handleConflicts } from './conflicts.js'
+import { handleInjectStatus } from './inject.js'
 
 const REMOTE_READ_POST = new Set([`${PREFIX}/search`, `${PREFIX}/recall-test`])
 // 远端（allowRemote）放开的只有"面板浏览"语义：search/recall 与列表。
@@ -35,6 +36,8 @@ const REMOTE_READ_DENY_GET = new Set([
   `${PREFIX}/config`, `${PREFIX}/writes`, `${PREFIX}/import/status`,
   // U2/U3：冲突列表含他条正文、Markdown 导出是整库——只给回环面板。
   `${PREFIX}/conflicts`, `${PREFIX}/export/markdown`,
+  // 注入总账含会话 id 与规则 key（本机运行参数）——与 config/writes 同口径只给回环。
+  `${PREFIX}/inject/status`,
 ])
 const remoteReadable = (method, path) => {
   const m = String(method || '').toUpperCase()
@@ -198,7 +201,7 @@ export function createRoutes({
     })
     const groupCtx = {
       req, res, path, method: req.method, config, backend, identity, traceId, log, ctx, wrap, reflect, keeper,
-      identityView, requestIdentity, identityParams, withRequestWorkspace,
+      identityView, identityState, requestIdentity, identityParams, withRequestWorkspace,
       identityOverride: canOverrideIdentity, validatedIdentityOverride,
       runtimeIdentity: runtimeIdentityOf(identityState),
       backendView, backendOutbox, migrationView,
@@ -212,6 +215,7 @@ export function createRoutes({
     if (await handleConfigSync(groupCtx)) return undefined
     if (await handleWrap(groupCtx)) return undefined
     if (await handleConflicts(groupCtx)) return undefined
+    if (handleInjectStatus(groupCtx)) return undefined
 
     // 规则只读/管理端点（R3a）：命中即返回 true，未命中继续走 404。
     // getLlm 透传给规则 apply：面板手改合并/冲突时需要模型只改措辞（R3b）。

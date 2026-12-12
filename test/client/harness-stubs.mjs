@@ -53,7 +53,9 @@ export function createFetchStub(config, extra = {}) {
               ? extra.recallTest
               : path.includes('/conflicts') && extra.conflicts
                 ? extra.conflicts
-                : path.includes('/evolution') && extra.evolution
+                : path.includes('/inject/status') && extra.injectStatus
+                ? extra.injectStatus
+              : path.includes('/evolution') && extra.evolution
                   ? extra.evolution
                   : /\/nodes\/[^/?]+/.test(path) && extra.nodeDetail
                     ? extra.nodeDetail

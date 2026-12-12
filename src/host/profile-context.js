@@ -7,6 +7,8 @@
  */
 import { isDelegatedHeader, sessionIdentityOf } from './identity.js'
 import { LAYERS } from '../shared/layers.js'
+import { charCount } from '../shared/text-chars.js'
+import { recordProfileInjection, stepRef } from './inject-stats.js'
 
 /** 宿主把 context order=100 保留给 WORKING_DIRECTORY；129 紧在召回（130）之前。 */
 export const PROFILE_CONTEXT_NAME = 'whale-memory:profile'
@@ -24,11 +26,6 @@ const GROUP_SPEC = [
   { layer: 'fact', title: '事实', limit: 3 },
 ]
 const GROUPS = GROUP_SPEC.filter((group) => LAYERS.includes(group.layer))
-
-/** 码点计数（预算按字符，不按 UTF-16 长度）。 */
-function chars(text) {
-  return Array.from(String(text ?? '')).length
-}
 
 /** 单条正文压成一行：画像按行渲染，条目内换行会破坏格式并浪费预算。 */
 function oneLine(text) {
@@ -48,7 +45,7 @@ function oneLine(text) {
 export function renderProfile(groups, budget = PROFILE_CHAR_BUDGET) {
   const raw = Number(budget)
   const cap = Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : PROFILE_CHAR_BUDGET
-  const fits = (body) => chars(`${TITLE}\n${body}`) <= cap
+  const fits = (body) => charCount(`${TITLE}\n${body}`) <= cap
   let bodyOut = ''
   for (const group of GROUPS) {
     const items = Array.isArray(groups?.[group.layer]) ? groups[group.layer] : []
@@ -154,7 +151,21 @@ export function installProfileContext({
     // 查询期间被中止/卸载：不写缓存——该会话下一轮仍可重新取数，不能一次瞬时中止就永久丢画像。
     if (disposed || payload?.signal?.aborted) return
     remember(key, text)
-    if (!failed) log(`[whale-memory] profile injected chars=${chars(text)}`)
+    if (!failed) log(`[whale-memory] profile injected chars=${charCount(text)}`)
+  }
+
+  /**
+   * 把「本步实际生效的画像字数」记入注入总账：turn 1 的每一步都在注入画像（retire 之前），
+   * turn 2+ 已 retire 记 0；只记 active 文本，与 context provider 实际返回的文本同源。
+   * @param {any} payload pre-step 载荷 @param {any} decision waterfall 决策
+   */
+  const recordStep = (payload, decision) => {
+    if (!decision || decision.kind !== 'enter') return
+    const sid = payload?.agent?.session?.id
+    if (!sid) return
+    const entry = cache.get(String(sid))
+    if (!entry?.active) return
+    recordProfileInjection(stepRef({ sessionId: sid, turn: payload?.turn, step: payload?.step }), charCount(entry.text))
   }
 
   const textOf = (context) => {
@@ -191,6 +202,11 @@ export function installProfileContext({
         if (!disposed) await seed(payload, decision)
       } catch (err) {
         log(`[whale-memory] profile seed fail-open: ${err?.name || err?.message || err}`)
+      }
+      try {
+        if (!disposed) recordStep(payload, decision)
+      } catch (err) {
+        log(`[whale-memory] profile ledger fail-open: ${err?.name || err?.message || err}`)
       }
       return decision
     })

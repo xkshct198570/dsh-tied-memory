@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { rulesHealthPayload } from '../../src/host/rules-routes.js'
 import { writeRule } from '../../src/core/rule-store.js'
-import { recordInjection, resetInjectionStats } from '../../src/host/inject-stats.js'
+import { recordRulesInjection, resetInjectionStats } from '../../src/host/inject-stats.js'
 import { RULES_BEGIN, RULES_END } from '../../src/core/rule-render.js'
 
 function freshRoot(t) {
@@ -46,7 +46,7 @@ test('R9-14：最近一次注入有跳过 → health warnings=inject_skipped', (
   const { rulesDir } = freshRoot(t)
   const payloadBefore = rulesHealthPayload({ root: rulesDir, config: { rules: { dir: rulesDir } } })
   assert.equal((payloadBefore.warnings || []).some((item) => item.code === 'inject_skipped'), false, '没有注入事实时不得报黄')
-  recordInjection({ mode: 'scope', keys: ['rule-a'], skipped: [{ key: 'rule-b', chars: 999 }], chars: 10, cached: false })
+  recordRulesInjection({}, { mode: 'scope', keys: ['rule-a'], skipped: [{ key: 'rule-b', chars: 999 }], chars: 10, cached: false })
   const payload = rulesHealthPayload({ root: rulesDir, config: { rules: { dir: rulesDir } } })
   const warning = payload.warnings.find((item) => item.code === 'inject_skipped')
   assert.ok(warning, JSON.stringify(payload.warnings))

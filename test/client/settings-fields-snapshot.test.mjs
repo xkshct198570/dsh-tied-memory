@@ -5,8 +5,13 @@
  * 要拆成 `SETTINGS_FIELDS` spec（渲染/校验/搜索/恢复共读一份）。这类结构重写最怕“搬家丢字段/
  * 换错 label/丢了 placeholder 或 bounds”——肉眼比对不可靠，先用快照把旧行为钉死。
  *
- * 快照来源：`test/fixtures/settings-fields-baseline.json`，2026-12-12 重构前由同一份 double
- * 实测生成（16 组 / 96 字段：switch 29 · num 40 · text 16 · select 9 · area 2）。
+ * 快照来源：`test/fixtures/settings-fields-baseline.json`，由同一份 double 实测生成。
+ * 0.10.6 前是 16 组 / 96 字段；0.10.7 新增规则注入预算与摘要预算两项（96→98，见下）。
+ *
+ * 0.10.7 变更记录：新增 `wm-rules-injectChars`（rules.injectChars，0–4000，默认 600）与
+ * `wm-rules-summaryBudgetChars`（rules.summaryBudgetChars，200–20000，默认 6000）。
+ * 旧断言 `96` 失效的原因是它锁的是 0.10.5 重构前字段集，不含本批暴露的两个既有预算字段；
+ * 字段契约其余 96 项逐项不变，所以只追加、不改旧项。
  * 判据：id/标签/值/禁用/占位/边界/步进/选项/描述关联/组内文案键顺序，逐项 deepEqual。
  * 允许的变化：只有“确实要改字段契约”时。改快照必须同时写清改哪条、为什么、旧断言为何失效。
  *
@@ -94,7 +99,7 @@ function collectCopyKeys(body) {
     .filter((s) => !META_KEYS.has(s) && !CHROME_KEYS.has(s))
 }
 
-test('设置页字段契约：16 组 96 字段与重构前快照逐项一致（含标签/边界/选项/说明）', async () => {
+test('设置页字段契约：16 组 98 字段与快照逐项一致（含标签/边界/选项/说明）', async () => {
   const openGroups = Object.fromEntries(BASELINE.groups.map((group) => [group.key, true]))
   const { slots, mount } = loadSlots(
     { panel: { ...DEFAULT_CONFIG.panel, tab: 'settings' } },
@@ -111,6 +116,6 @@ test('设置页字段契约：16 组 96 字段与重构前快照逐项一致（�
     assert.deepEqual(collectCopyKeys(body), expected.copyKeys, `${expected.key} 组内文案键顺序漂移（说明/备注丢了或换了）`)
     seen.push(...fields.map((f) => f.id))
   }
-  assert.equal(seen.length, 96, '字段总数必须是 96（重构不得增删；要增删必须改快照并写理由）')
-  assert.equal(new Set(seen).size, 96, '字段 id 重复（同一个 id 渲染了两张卡）')
+  assert.equal(seen.length, 98, '字段总数必须是 98（0.10.7 起含两个预算字段；增删必须改快照并写理由）')
+  assert.equal(new Set(seen).size, 98, '字段 id 重复（同一个 id 渲染了两张卡）')
 })

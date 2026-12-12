@@ -1,5 +1,5 @@
 {
- "note": "2026-12-12 重构前实测快照（旧 bundle 生成）：16 组 / 96 字段的 id/kind/值/禁用/占位/边界/选项/描述关联，加上每组“字段说明文案键”的顺序。由 test/client/settings-fields-snapshot.test.mjs 逐项比对；改字段必须同时改本文件并写明理由。",
+ "note": "设置页字段契约快照（0.10.7）：16 组 / 98 字段的 id/kind/值/禁用/占位/边界/选项/描述关联，加上每组“字段说明文案键”的顺序。由 test/client/settings-fields-snapshot.test.mjs 逐项比对；改字段必须同时改本文件并写明理由。0.10.7 变更：新增 wm-rules-injectChars / wm-rules-summaryBudgetChars（规则注入与摘要预算暴露），96→98。",
  "groups": [
   {
    "key": "settings.groupRecall",
@@ -653,6 +653,30 @@
      "max": 3650,
      "step": 1,
      "describedBy": "wm-rules-askCooldownDays-desc"
+    },
+    {
+     "id": "wm-rules-injectChars",
+     "tag": "input",
+     "type": "number",
+     "value": 600,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 4000,
+     "step": 1,
+     "describedBy": "wm-rules-injectChars-desc"
+    },
+    {
+     "id": "wm-rules-summaryBudgetChars",
+     "tag": "input",
+     "type": "number",
+     "value": 6000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 200,
+     "max": 20000,
+     "step": 1,
+     "describedBy": "wm-rules-summaryBudgetChars-desc"
     }
    ],
    "copyKeys": [
@@ -677,6 +701,10 @@
     "settings.rulesMirrorAutoDesc",
     "settings.rulesAskCooldownDays",
     "settings.rulesAskCooldownDaysDesc",
+    "settings.rulesInjectChars",
+    "settings.rulesInjectCharsDesc",
+    "settings.rulesSummaryBudgetChars",
+    "settings.rulesSummaryBudgetCharsDesc",
     "settings.rulesConfigLayerNote"
    ]
   },

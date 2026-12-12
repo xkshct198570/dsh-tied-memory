@@ -11,6 +11,7 @@ import { lockState } from '../../core/rule-lock.js'
 import { sendJson } from '../http-kit.js'
 import { RULES_PREFIX, decodeKey, gitView, loadDefaultRestore, resolveRulesRoot, sendMethodNotAllowed, summaryBudgetOf, textOf, titleOf, ruleView } from './shared.js'
 import { lastInjection } from '../inject-stats.js'
+import { charCount } from '../../shared/text-chars.js'
 
 /**
  * 列表 payload（纯函数）。
@@ -36,7 +37,7 @@ export function rulesListPayload({ root = '', config = {}, detect = detectGit, f
     updated: textOf(doc.front.updated),
     title: titleOf(doc.front, doc.text),
     excerpt: textOf(doc.text).slice(0, 80),
-    chars: Array.from(textOf(doc.text)).length,
+    chars: charCount(textOf(doc.text)),
   }))
   const payload = {
     ok: true,

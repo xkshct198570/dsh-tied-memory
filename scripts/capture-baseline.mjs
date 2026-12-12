@@ -35,6 +35,8 @@ export const ROUTE_ENDPOINTS = [
   { method: 'GET', path: '/whale-memory/api/recalls' },
   { method: 'POST', path: '/whale-memory/api/search', body: { query: '记忆', limit: 5 } },
   { method: 'POST', path: '/whale-memory/api/recall-test', body: { query: '记忆' } },
+  // 0.10.7：注入总账只读端点（空态也要锁住 200 + 顶层字段集合）。
+  { method: 'GET', path: '/whale-memory/api/inject/status' },
 ]
 
 /** 快照文件名（与任务书写作用域一致）。 */

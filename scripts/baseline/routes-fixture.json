@@ -94,5 +94,28 @@
       "scope",
       "trace_id"
     ]
+  },
+  {
+    "method": "GET",
+    "path": "/whale-memory/api/inject/status",
+    "status": 200,
+    "ok": true,
+    "keys": [
+      "at",
+      "cached",
+      "hits",
+      "keys",
+      "mode",
+      "noticeChars",
+      "ok",
+      "profileChars",
+      "recallChars",
+      "rulesChars",
+      "sessionId",
+      "skipped",
+      "step",
+      "totalChars",
+      "turn"
+    ]
   }
 ]

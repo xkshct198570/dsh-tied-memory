@@ -7,6 +7,7 @@ import { value } from '../../shared/config-values.js'
 import { applyProposal, createProposal, listProposals, readProposal, rejectProposal, setSessionPending } from '../../core/rule-proposal.js'
 import { isValidRuleKey, listRules } from '../../core/rule-store.js'
 import { RULES_PREFIX, loadDefaultRestore, resolveRulesRoot, ruleView, sendMethodNotAllowed, statusForError, statusQuery, textOf, writeGuard } from './shared.js'
+import { charCount } from '../../shared/text-chars.js'
 
 /**
  * 候选视图（客户端 R3a 已按这个形状渲染：relation/status/candidate/affected/source/guard）。
@@ -48,7 +49,7 @@ export function proposalView(item) {
       object: textOf(draft.object),
       conditions: Array.isArray(draft.conditions) ? draft.conditions : [],
       exceptions: Array.isArray(draft.exceptions) ? draft.exceptions : [],
-      chars: Number.isFinite(Number(draft.chars)) ? Number(draft.chars) : Array.from(textOf(draft.text)).length,
+      chars: Number.isFinite(Number(draft.chars)) ? Number(draft.chars) : charCount(textOf(draft.text)),
     },
     affected: affected.map((row) => ({
       key: textOf(row?.key),
@@ -95,7 +96,7 @@ function legacyCandidateView(doc) {
       modality: textOf(doc.front.modality),
       conditions: doc.front.conditions,
       exceptions: doc.front.exceptions,
-      chars: Array.from(textOf(doc.text)).length,
+      chars: charCount(textOf(doc.text)),
     },
     text: textOf(doc.text),
     source: textOf(doc.front.origin) || 'file',
@@ -130,7 +131,7 @@ export function proposePayload({ root = '', config = {}, body = {}, log = () => 
   if (value(config?.rules?.enabled, true) === false) return { ok: false, error: 'rules_disabled' }
   const text = textOf(body?.text).trim()
   if (!text) return { ok: false, error: 'empty_text' }
-  if (Array.from(text).length > 2000) return { ok: false, error: 'text_too_long' }
+  if (charCount(text) > 2000) return { ok: false, error: 'text_too_long' }
   const dir = root || resolveRulesRoot(config)
   // 面板没有会话 header/hint：身份取调用方显式给的 identity，否则按 Config 推导（空 workspace 即 global）。
   const identity = body?.identity && typeof body.identity === 'object'

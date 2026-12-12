@@ -5,6 +5,7 @@ import { readJson, sendJson } from '../http-kit.js'
 import { detectGit } from '../git-detector.js'
 import { DIFF_LINE_LIMIT, diffLines, gitLog, isValidRuleKey, readHistory, readRule, resolveRevision, revertRule, updateRule } from '../../core/rule-store.js'
 import { RULES_PREFIX, applyPostSteps, auditRuleChange, gitView, queryOf, resolveRulesRoot, ruleView, sendMethodNotAllowed, statusForError, textOf, writeGuard } from './shared.js'
+import { charCount } from '../../shared/text-chars.js'
 
 /**
  * 版本列表 payload：当前版本 + 历史快照 + 触及该 key 文件的 git 提交。
@@ -69,7 +70,7 @@ export function ruleVersionsPayload({ root = '', config = {}, key = '', detect =
       version: Number(got.rule.front.version) || null,
       updated: textOf(got.rule.front.updated),
       status: textOf(got.rule.front.status),
-      chars: Array.from(textOf(got.rule.text)).length,
+      chars: charCount(textOf(got.rule.text)),
     },
     versions,
     git: gitView({ config, detect }),

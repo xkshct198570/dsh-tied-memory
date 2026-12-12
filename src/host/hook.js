@@ -26,7 +26,13 @@ import { semanticBudgetMs } from '../core/embed.js'
 import { listRules } from '../core/rule-store.js'
 import { isRuleStatement } from '../core/rules.js'
 import { agentsNeedsRepair, agentsPathOf, fileHasMarkers, renderAgentsDigest } from '../core/rule-render.js'
-import { recordInjection } from './inject-stats.js'
+import {
+  recordNoticeInjection,
+  recordRecallInjection,
+  recordRulesInjection,
+  stepRef,
+} from './inject-stats.js'
+import { charCount } from '../shared/text-chars.js'
 import { createHostAdapter } from './ctx-adapter.js'
 import { refineProposal } from '../core/rule-refine.js'
 import {
@@ -93,11 +99,6 @@ function textOf(input) {
 
 function trimmed(input) {
   return textOf(input).trim()
-}
-
-/** 码点计数（预算按字符算，不能按 UTF-16 长度）。 */
-function chars(text) {
-  return Array.from(textOf(text)).length
 }
 
 /**
@@ -228,7 +229,7 @@ export function buildRulesPrefix({
   for (const doc of pool) {
     const key = textOf(doc.front.key)
     const line = `【规则·${scopeLabel(doc.front.scope)}】${textOf(doc.text)}`
-    const length = chars(line)
+    const length = charCount(line)
     const extra = lines.length ? 1 : 0
     if (limit > 0 && used + length + extra > limit) {
       // 放不下的规则整条跳过（半句规则比没有规则更危险）；唯一例外见下方“单条就超预算”。
@@ -246,7 +247,7 @@ export function buildRulesPrefix({
     const line = `【规则·${scopeLabel(doc.front.scope)}】${textOf(doc.text)}`
     lines.push(Array.from(line).slice(0, limit).join(''))
     keys.push(key)
-    skipped.push({ key, chars: chars(line) })
+    skipped.push({ key, chars: charCount(line) })
     used = limit
   }
   if (!keys.length) mode = 'none'
@@ -454,7 +455,7 @@ export function installHook(ctx, {
    * 面板写入口调 invalidateRulesCache 可立即清）。
    * 读完就存；规则读失败 fail-open 空串（注入永远不能让对话失败）。
    */
-  const getRulesPrefix = ({ identity, rulesDir, agentsPath }) => {
+  const getRulesPrefix = ({ identity, rulesDir, agentsPath, ref }) => {
     evictExpiredRules()
     const budget = Math.max(0, Math.floor(num(config?.rules?.injectChars, RULE_INJECT_DEFAULT)))
     const rulesMtime = rulesMaxMtime(rulesDir)
@@ -470,7 +471,7 @@ export function installHook(ctx, {
     const hit = cache.get(key)
     // 空结果也缓存：没有适用规则时每步重扫目录（读+校验全部规则文件）是纯浪费。
     if (hit && Date.now() < hit.exp) {
-      recordInjection({ ...hit.meta, cached: true })
+      recordRulesInjection(ref, { ...hit.meta, cached: true })
       return { ...hit.meta, text: hit.text, cached: true }
     }
     let built
@@ -481,7 +482,7 @@ export function installHook(ctx, {
       built = { text: '', keys: [], skipped: [], chars: 0, mode: 'none', hasAgentsMarkers: false }
     }
     const meta = { keys: built.keys, skipped: built.skipped, chars: built.chars, mode: built.mode }
-    recordInjection({ ...meta, cached: false })
+    recordRulesInjection(ref, { ...meta, cached: false })
     cache.set(key, { text: built.text, exp: Date.now() + RULES_CACHE_TTL_MS, meta })
     return { ...meta, text: built.text, cached: false }
   }
@@ -600,74 +601,74 @@ export function installHook(ctx, {
   }
 
   /**
-   * 提案检测（召回后、不阻塞主链路）：成功则在本轮 context 末尾追加一行"问用户"指令。
+   * 提案检测（召回后）：成功则返回本轮 context 末尾要追加的一行"问用户"指令。
+   *
+   * 为什么同步返回而不是 setImmediate 追加到缓存：提案提示行属于**本步注入文本**——
+   * 它必须和规则/召回一起进同一段 context，否则"候选已落盘但用户永远看不到问句"
+   * （旧实现靠缓存追加，和 DSH 的请求装配存在竞态，真机上偶发不显示）。
+   * 同步只发生在"这句话像规则"的少数轮次；文件 IO 是毫秒级，比一次模型请求小得多。
+   * 语义提炼（rules.llm）仍然后台跑，不阻塞。
+   *
    * 冷却中的候选只进面板，不提示（避免反复骚扰同一条被拒的规则）。
+   * @param {{sid:string, query:string, identityInfo:object, traceId:string}} args
+   * @returns {string} 提示行；不做提案/冷却/失败时返回 ''
    */
-  const offerProposal = ({ sid, query, identityInfo, traceId }) => {
-    const askMode = String(value(config?.rules?.askMode, 'panel+chat'))
-    if (!askMode.includes('chat')) return
-    if (chars(query) >= CONFIRM_QUERY_MAX) return
-    // R9-19 ②：提案闸先于信号检测。任务书/提问/多句长文不建候选，也不追加提示行。
-    if (!isRuleStatement(query)) return
-    const run = () => {
-      try {
-        if (disposed) return
-        const created = createProposal({
-          text: query,
-          source: 'owner',
-          identity: identityInfo,
-          traceId,
-          sessionId: sid,
-          rulesDir: resolveRuleRoot('', config),
-          config,
-          log,
-        })
-        if (!created.ok) {
-          if (created.code !== 'not_rule' && created.code !== 'descriptive' && created.code !== 'preference') {
-            log(`[whale-memory] rules proposal skipped code=${created.code}`)
-          }
-          return
+  const proposalAskLine = ({ sid, query, identityInfo, traceId }) => {
+    try {
+      if (disposed) return ''
+      const askMode = String(value(config?.rules?.askMode, 'panel+chat'))
+      if (!askMode.includes('chat')) return ''
+      if (charCount(query) >= CONFIRM_QUERY_MAX) return ''
+      // R9-19 ②：提案闸先于信号检测。任务书/提问/多句长文不建候选，也不追加提示行。
+      if (!isRuleStatement(query)) return ''
+      const created = createProposal({
+        text: query,
+        source: 'owner',
+        identity: identityInfo,
+        traceId,
+        sessionId: sid,
+        rulesDir: resolveRuleRoot('', config),
+        config,
+        log,
+      })
+      if (!created.ok) {
+        if (created.code !== 'not_rule' && created.code !== 'descriptive' && created.code !== 'preference') {
+          log(`[whale-memory] rules proposal skipped code=${created.code}`)
         }
-        if (created.cooling) {
-          log(`[whale-memory] rules proposal cooling=${created.proposal.id}`)
-          return
-        }
-        setSessionPending(sid, created.proposal.id)
-        // 提示行必须由 proposal 的单一口径生成：带 `收录 <nonce>`，聊天确认只认它（R8-05）。
-        // 不要在这里另拼文案——两处文案会漂移成"提示说确认、服务端只认 nonce"的死链。
-        const line = buildProposalAskLine(created.proposal)
-        const entry = cache.get(sid)
-        if (entry && Date.now() < entry.exp) entry.text = `${entry.text}\n${line}`
-        else cache.set(sid, { text: line, exp: Date.now() + CACHE_TTL_MS })
-        log(`[whale-memory] rules proposal id=${created.proposal.id} relation=${created.proposal.relation?.relation}`)
-        // 语义提炼（R9-22）：rules.llm=true 时后台润色一次；不阻塞本轮、失败保留规则稿。
-        if (bool(config?.rules?.llm, false)) {
-          setImmediate(() => {
-            if (disposed) return
-            refineProposal({
-              id: created.proposal.id,
-              rulesDir: resolveRuleRoot('', config),
-              config,
-              getLlm: () => host.llm(),
-              getSelection: () => host.selection(),
-              log,
-            }).then((out) => {
-              if (out && out.state === 'failed') log(`[whale-memory] rules proposal refine skipped id=${created.proposal.id} code=${out.code || '-'}`)
-            }).catch((err) => {
-              log(`[whale-memory] rules proposal refine fail-open: ${err?.name || err?.message || err}`)
-            })
-          })
-        }
-      } catch (err) {
-        log(`[whale-memory] rules proposal fail-open: ${err?.name || err?.message || err}`)
+        return ''
       }
+      if (created.cooling) {
+        log(`[whale-memory] rules proposal cooling=${created.proposal.id}`)
+        return ''
+      }
+      setSessionPending(sid, created.proposal.id)
+      // 提示行必须由 proposal 的单一口径生成：带 `收录 <nonce>`，聊天确认只认它（R8-05）。
+      // 不要在这里另拼文案——两处文案会漂移成"提示说确认、服务端只认 nonce"的死链。
+      const line = buildProposalAskLine(created.proposal)
+      log(`[whale-memory] rules proposal id=${created.proposal.id} relation=${created.proposal.relation?.relation}`)
+      // 语义提炼（R9-22）：rules.llm=true 时后台润色一次；不阻塞本轮、失败保留规则稿。
+      if (bool(config?.rules?.llm, false)) {
+        setImmediate(() => {
+          if (disposed) return
+          refineProposal({
+            id: created.proposal.id,
+            rulesDir: resolveRuleRoot('', config),
+            config,
+            getLlm: () => host.llm(),
+            getSelection: () => host.selection(),
+            log,
+          }).then((out) => {
+            if (out && out.state === 'failed') log(`[whale-memory] rules proposal refine skipped id=${created.proposal.id} code=${out.code || '-'}`)
+          }).catch((err) => {
+            log(`[whale-memory] rules proposal refine fail-open: ${err?.name || err?.message || err}`)
+          })
+        })
+      }
+      return line
+    } catch (err) {
+      log(`[whale-memory] rules proposal fail-open: ${err?.name || err?.message || err}`)
+      return ''
     }
-    // 不阻塞主链路：只依赖全局调度能力，不摸宿主 ctx 服务。
-    // 为什么不 `ctx.setTimeout`：它是 cordis `timer` 服务的 mixin accessor，插件 inject 没有 timer 时
-    // **属性读取本身就会抛**（`typeof` 也挡不住），异常冒泡会被外层误记成 recall 失败——R9-01 真机死链。
-    // `run` 内已判 disposed，dispose 后即使定时器晚到也只空转，不需要宿主托管。
-    if (typeof setImmediate === 'function') { setImmediate(run); return }
-    setTimeout(run, 0)
   }
 
   const onPreStep = async (payload, next) => {
@@ -730,6 +731,8 @@ export function installHook(ctx, {
         ? stepKeyOf(sid, payload.turn, payload.step)
         : `${sid}\u0000*`
       lastStepKey.set(sid, currentKey)
+      /** 注入总账的步引用：与采纳结算用同一套 turn/step（测试/老宿主缺省落匿名位）。 */
+      const ref = stepRef({ sessionId: sid, turn: payload?.turn, step: payload?.step })
 
       const traceId = `${sid}:${Date.now()}`
       const rulesDir = resolveRuleRoot('', config)
@@ -747,7 +750,7 @@ export function installHook(ctx, {
       // 2) 作用域规则注入（global 不注入；AGENTS 缺标记时降级注入 global）。
       let rulesPrefix = ''
       if (rulesOn) {
-        const got = getRulesPrefix({ identity: ident.identity, rulesDir, agentsPath })
+        const got = getRulesPrefix({ identity: ident.identity, rulesDir, agentsPath, ref })
         rulesPrefix = got.text
         if (got.keys.length) {
           log(`[whale-memory] rules inject keys=${got.keys.join(',')} chars=${got.chars} skipped=${got.skipped.length} cached=${got.cached}`)
@@ -777,13 +780,15 @@ export function installHook(ctx, {
             identity: ident.identity,
             traceId,
           }, ac.signal)
-          if (result && typeof result.prefix === 'string' && result.prefix) {
+          if (result && typeof result.prefix === 'string') {
             recallPrefix = result.prefix
+            // 总账要记「本步实际注入的召回字数」：零命中也要记 0，否则面板分不清"没召回"和"没记账"。
+            recordRecallInjection(ref, { chars: charCount(result.prefix), hits: result.hits })
             // 只有真正注入的召回才登记采纳待判（预算裁掉/零命中的行没有可采纳对象）。
-            if (result.recallId) {
+            if (result.prefix && result.recallId) {
               pending.set(currentKey, { recallId: Number(result.recallId), nodes: result.injectedNodes || [], stepKey: currentKey })
             }
-            log(`[whale-memory] recall ok hits=${Number(result.hits || 0)} chars=${result.prefix.length} ms=${Date.now() - started}`)
+            log(`[whale-memory] recall ok hits=${Number(result.hits || 0)} chars=${charCount(result.prefix)} ms=${Date.now() - started}`)
           }
         } catch (err) {
           // 召回失败只丢召回：规则前缀与提示照常注入（fail-open 不等于整段失效）。
@@ -794,19 +799,23 @@ export function installHook(ctx, {
         }
       }
 
-      // 4) 合并：规则前缀在前（约束先于证据），召回在后；两者都空时不留空 entry。
-      const parts = [rulesPrefix, recallPrefix, ...notices].filter(Boolean)
-      if (parts.length) cache.set(sid, { text: parts.join('\n'), exp: Date.now() + CACHE_TTL_MS })
-
-      // 5) 提案检测：召回之后、后台跑；仅有可裁定的人（owner 在聊天里）才问。
+      // 4) 提案检测：召回之后、注入之前；只有可裁定的人（owner 在聊天里）才问。
       // 单独兜底：这一步的异常不得污染上一层，也不得再被记成 recall 失败（R9-01 观测修正）。
+      let askLine = ''
       if (rulesOn && query) {
         try {
-          offerProposal({ sid, query, identityInfo: ident.identity, traceId })
+          askLine = proposalAskLine({ sid, query, identityInfo: ident.identity, traceId })
         } catch (err) {
           log(`[whale-memory] rules proposal fail-open: ${err?.name || 'Error'} · ${err?.message || err}`)
         }
       }
+
+      // 5) 合并：规则前缀在前（约束先于证据），召回在后，提示行在末尾；全空时不留空 entry。
+      //    提示行（收录确认/待人工处理/提案问句）单列记账：它同属注入字节，但不是规则本体。
+      const noticeText = [...notices, askLine].filter(Boolean).join('\n')
+      if (noticeText) recordNoticeInjection(ref, charCount(noticeText))
+      const parts = [rulesPrefix, recallPrefix, noticeText].filter(Boolean)
+      if (parts.length) cache.set(sid, { text: parts.join('\n'), exp: Date.now() + CACHE_TTL_MS })
     } catch (err) {
       log(`[whale-memory] pre-step fail-open: ${err?.name || 'Error'} · ${err?.stack ? String(err.stack).split('\n').slice(0, 3).join(' | ') : (err?.message || err)}`)
     }

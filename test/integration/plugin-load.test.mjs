@@ -14,6 +14,8 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import TimerService from '@deepseek-ai/cordis-plugin-timer'
 import { apply, inject } from '../../index.js'
+import { lastInjection } from '../../src/host/inject-stats.js'
+import { charCount } from '../../src/shared/text-chars.js'
 
 const noopDisposer = () => () => {}
 
@@ -33,7 +35,10 @@ function hostContext({ timer = false } = {}) {
   })
   ctx.provide('systemPrompt', {
     section: (entry) => { calls.push({ kind: 'systemPrompt.section', name: entry?.name }); return noopDisposer() },
-    context: (entry) => { calls.push({ kind: 'systemPrompt.context', name: entry?.name, order: entry?.order }); return noopDisposer() },
+    context: (entry) => {
+      calls.push({ kind: 'systemPrompt.context', name: entry?.name, order: entry?.order, entry })
+      return noopDisposer()
+    },
   })
   return { ctx, calls }
 }
@@ -80,14 +85,19 @@ for (const timer of [false, true]) {
       signal: new AbortController().signal,
     }, async () => ({ kind: 'enter' }))
     assert.equal(decision?.kind, 'enter', 'waterfall 必须把 decision 原样传回')
-    // 提案在 setImmediate 里落盘：等到文件或超时，避免拿"还没跑完"当失败。
+    // 0.10.7：提案提示行同步进入本步 context（不再靠 setImmediate 追加缓存），落盘也是同步的。
     const proposalsDir = join(home, 'rules', 'proposals')
-    for (let i = 0; i < 40 && !(existsSync(proposalsDir) && readdirSync(proposalsDir).some((name) => name.endsWith('.json'))); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 25))
-    }
     const files = existsSync(proposalsDir) ? readdirSync(proposalsDir).filter((name) => name.endsWith('.json')) : []
     assert.equal(files.length, 1, `规则陈述必须产出候选：${JSON.stringify(logs.slice(-5))}`)
     assert.ok(logs.some((line) => line.includes('rules proposal id=')), `日志必须打 proposal id：${JSON.stringify(logs.slice(-5))}`)
+
+    // 注入总账：真 waterfall 之后必须能在进程内读到本步事实，且字数＝provider 实际返回文本的码点。
+    const ledger = lastInjection({ sessionId: 's-host-load' })
+    assert.ok(ledger, '真宿主 pre-step 后必须留下注入总账')
+    assert.ok(ledger.noticeChars > 0, `提案问句必须计入提示段：${JSON.stringify(ledger)}`)
+    const recallProvider = contextEntries.find((call) => call.name === 'whale-memory:recall')
+    const hookText = recallProvider.entry.text({ scope: { session: { id: 's-host-load' } } })
+    assert.equal(ledger.noticeChars, charCount(hookText), '总账提示段必须等于本步 provider 文本的码点数')
   })
 }
 
