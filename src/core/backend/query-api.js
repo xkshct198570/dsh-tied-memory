@@ -592,9 +592,15 @@ export const queryApi = {
     const db = this._db()
     const lim = Math.max(1, Math.min(100, Number(limit) || 50))
     const ends = bothEndsVisible(opts?.identity)
-    const whereSql = ends.active ? ` WHERE ${ends.sql}` : ''
+    // U4：详情抽屉按节点过滤（该节点被改/改别人都算），与全局留痕同一张表。
+    const nodeId = String(opts?.nodeId || '').slice(0, 128)
+    const conds = []
+    const params = []
+    if (ends.active) { conds.push(ends.sql); params.push(...ends.params) }
+    if (nodeId) { conds.push('(to_id = ? OR from_id = ?)'); params.push(nodeId, nodeId) }
+    const whereSql = conds.length ? ` WHERE ${conds.join(' AND ')}` : ''
     const items = db.prepare(`SELECT id,ts,from_id,to_id,field,old_value,new_value,trace_id FROM evolution${whereSql}
-      ORDER BY id DESC LIMIT ?`).all(...ends.params, lim)
+      ORDER BY id DESC LIMIT ?`).all(...params, lim)
     return { ok: true, items }
   },
 

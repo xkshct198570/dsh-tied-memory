@@ -116,7 +116,9 @@ export async function handleRecallSearch({
       const limit = clamp(params.get('limit'), 1, 100, 50)
       const idn = requestIdentity(identityParams(params))
       if (!idn.ok) return sendJson(res, 400, { ok: false, error: idn.error })
-      const data = await backend.evolution(limit, { identity: idn.identity })
+      // U4：node=<id> 只取该节点的变化（详情抽屉）；缺省保持全局最近留痕。
+      const nodeId = String(params.get('node') || '').trim().slice(0, 128)
+      const data = await backend.evolution(limit, { identity: idn.identity, ...(nodeId ? { nodeId } : {}) })
       return sendJson(res, 200, { ok: true, items: data.items || [] })
     }
   return false
