@@ -102,9 +102,11 @@ export function loadSlots(configOverride = null, extra = {}) {
     document: undefined,
     window: {},
     localStorage: {
-      store: new Map(
-        Object.entries(extra.openGroups || {}).map(([key, value]) => ['wm.settings.open.v1', JSON.stringify({ [key]: value })]),
-      ),
+      // openGroups 是「多组展开」的种子：旧实现每个 entry 都写同一个 key，最后一个覆盖前面，
+      // 想同时开 16 组做全量快照根本开不出来（测试基建缺陷，2026-12-12）。
+      store: new Map([
+        ['wm.settings.open.v1', JSON.stringify({ ...(extra.openGroups || {}) })],
+      ]),
       getItem(key) { return this.store.has(key) ? this.store.get(key) : null },
       setItem(key, value) { this.store.set(key, String(value)) },
     },

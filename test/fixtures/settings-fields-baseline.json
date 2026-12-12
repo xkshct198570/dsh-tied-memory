@@ -1,0 +1,1419 @@
+{
+ "note": "2026-12-12 重构前实测快照：16 组 / 94 字段的 id/kind/值/禁用/占位/边界/选项/描述关联 + 组内文案键顺序。由 test/client/settings-fields-snapshot.test.mjs 逐项比对；改字段必须同时改本文件并写明理由。",
+ "groups": [
+  {
+   "key": "settings.groupRecall",
+   "fields": [
+    {
+     "id": "wm-recall-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-recall-enabled-desc"
+    },
+    {
+     "id": "wm-recall-maxHits",
+     "tag": "input",
+     "type": "number",
+     "value": 5,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 20,
+     "step": 1,
+     "describedBy": "wm-recall-maxHits-desc"
+    },
+    {
+     "id": "wm-recall-charBudget",
+     "tag": "input",
+     "type": "number",
+     "value": 1500,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 8000,
+     "step": 1,
+     "describedBy": "wm-recall-charBudget-desc"
+    },
+    {
+     "id": "wm-recall-intentBudget",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-recall-intentBudget-desc"
+    },
+    {
+     "id": "wm-recall-minRel",
+     "tag": "input",
+     "type": "number",
+     "value": 0.34,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "describedBy": "wm-recall-minRel-desc"
+    },
+    {
+     "id": "wm-recall-timeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 2000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 100,
+     "max": 10000,
+     "step": 1,
+     "describedBy": "wm-recall-timeoutMs-desc"
+    },
+    {
+     "id": "wm-recall-injectLevels",
+     "tag": "input",
+     "type": "text",
+     "value": "core, important",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-recall-injectLevels-desc"
+    },
+    {
+     "id": "wm-recall-showSources",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-recall-showSources-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.recallEnabledsettings.effectInstantsettings.recallEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.maxHitssettings.effectInstantsettings.maxHitsDescsettings.defaultValuesettings.badgeGeneralsettings.charBudgetsettings.effectInstantsettings.charBudgetDescsettings.defaultValuesettings.badgeGeneralsettings.intentBudgetsettings.effectInstantsettings.intentBudgetDescsettings.defaultValuesettings.badgeGeneralsettings.minRelsettings.effectInstantsettings.minRelDescsettings.defaultValuesettings.badgeGeneralsettings.recallTimeoutsettings.effectReloadsettings.recallTimeoutDescsettings.defaultValuesettings.badgeGeneralsettings.injectLevelssettings.effectInstantsettings.injectLevelsDescsettings.defaultValuesettings.badgeGeneralsettings.showSourcessettings.effectInstantsettings.showSourcesDescsettings.defaultValuesettings.badgeGeneral"
+   ]
+  },
+  {
+   "key": "settings.groupEmbed",
+   "fields": [
+    {
+     "id": "wm-embed-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-embed-enabled-desc"
+    },
+    {
+     "id": "wm-embed-endpoint",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": true,
+     "placeholder": "http://172.28.64.1:11434/api/embed",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-embed-endpoint-desc"
+    },
+    {
+     "id": "wm-embed-model",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": true,
+     "placeholder": "nomic-embed-text",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-embed-model-desc"
+    },
+    {
+     "id": "wm-embed-batch",
+     "tag": "input",
+     "type": "number",
+     "value": 16,
+     "disabled": true,
+     "placeholder": "",
+     "min": 1,
+     "max": 128,
+     "step": 1,
+     "describedBy": "wm-embed-batch-desc"
+    },
+    {
+     "id": "wm-embed-timeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 15000,
+     "disabled": true,
+     "placeholder": "",
+     "min": 200,
+     "max": 60000,
+     "step": 1,
+     "describedBy": "wm-embed-timeoutMs-desc"
+    },
+    {
+     "id": "wm-embed-queryTimeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 2500,
+     "disabled": true,
+     "placeholder": "",
+     "min": 100,
+     "max": 60000,
+     "step": 1,
+     "describedBy": "wm-embed-queryTimeoutMs-desc"
+    },
+    {
+     "id": "wm-embed-keepAlive",
+     "tag": "input",
+     "type": "text",
+     "value": "30m",
+     "disabled": false,
+     "placeholder": "30m",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-embed-keepAlive-desc"
+    },
+    {
+     "id": "wm-embed-warmMinutes",
+     "tag": "input",
+     "type": "number",
+     "value": 4,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "describedBy": "wm-embed-warmMinutes-desc"
+    },
+    {
+     "id": "wm-embed-minCos",
+     "tag": "input",
+     "type": "number",
+     "value": 0.55,
+     "disabled": true,
+     "placeholder": "",
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "describedBy": "wm-embed-minCos-desc"
+    },
+    {
+     "id": "wm-embed-backfillBatches",
+     "tag": "input",
+     "type": "number",
+     "value": 64,
+     "disabled": true,
+     "placeholder": "",
+     "min": 1,
+     "max": 64,
+     "step": 1,
+     "describedBy": "wm-embed-backfillBatches-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.embedEnabledsettings.effectReloadsettings.embedEnabledDescsettings.defaultValuesettings.badgeNeedsConfigsettings.embedEndpointsettings.effectReloadsettings.embedEndpointDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedModelsettings.effectReloadsettings.embedModelDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedBatchsettings.effectReloadsettings.embedBatchDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedTimeoutsettings.effectReloadsettings.embedTimeoutDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedQueryTimeoutsettings.effectInstantsettings.embedQueryTimeoutDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedKeepAlivesettings.effectInstantsettings.embedKeepAliveDescsettings.defaultValuesettings.badgeNeedsConfigsettings.embedWarmMinutessettings.effectInstantsettings.embedWarmMinutesDescsettings.defaultValuesettings.badgeNeedsConfigsettings.embedMinCossettings.effectInstantsettings.embedMinCosDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedBackfillBatchessettings.effectReloadsettings.embedBackfillBatchesDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.embedNote"
+   ]
+  },
+  {
+   "key": "settings.groupWrite",
+   "fields": [
+    {
+     "id": "wm-write-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-write-enabled-desc"
+    },
+    {
+     "id": "wm-write-reviewMode",
+     "tag": "select",
+     "type": "",
+     "value": "shadow",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-write-reviewMode-desc",
+     "options": [
+      {
+       "value": "shadow",
+       "text": "shadow"
+      },
+      {
+       "value": "auto",
+       "text": "auto"
+      }
+     ]
+    },
+    {
+     "id": "wm-write-maxChars",
+     "tag": "input",
+     "type": "number",
+     "value": 500,
+     "disabled": false,
+     "placeholder": "",
+     "min": 20,
+     "max": 500,
+     "step": 1,
+     "describedBy": "wm-write-maxChars-desc"
+    },
+    {
+     "id": "wm-write-dailyCap",
+     "tag": "input",
+     "type": "number",
+     "value": 200,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 2000,
+     "step": 1,
+     "describedBy": "wm-write-dailyCap-desc"
+    },
+    {
+     "id": "wm-write-searchFeed",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-write-searchFeed-desc"
+    },
+    {
+     "id": "wm-write-searchTtlHours",
+     "tag": "input",
+     "type": "number",
+     "value": 24,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 720,
+     "step": 1,
+     "describedBy": "wm-write-searchTtlHours-desc"
+    },
+    {
+     "id": "wm-write-judge",
+     "tag": "select",
+     "type": "",
+     "value": "rules",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-write-judge-desc",
+     "options": [
+      {
+       "value": "rules",
+       "text": "rules"
+      },
+      {
+       "value": "llm",
+       "text": "llm"
+      }
+     ]
+    },
+    {
+     "id": "wm-write-ignorePatterns",
+     "tag": "textarea",
+     "type": "",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-write-ignorePatterns-desc"
+    },
+    {
+     "id": "wm-write-model",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": true,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-write-model-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.writeEnabledsettings.effectInstantsettings.writeEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.reviewModesettings.effectInstantshadowautosettings.reviewModeDescsettings.defaultValuesettings.badgeGeneralsettings.maxCharssettings.effectInstantsettings.maxCharsDescsettings.defaultValuesettings.badgeGeneralsettings.dailyCapsettings.effectInstantsettings.dailyCapDescsettings.defaultValuesettings.badgeGeneralsettings.searchFeedsettings.effectInstantsettings.searchFeedDescsettings.defaultValuesettings.badgeGeneralsettings.recommendsettings.searchTtlHourssettings.effectInstantsettings.searchTtlHoursDescsettings.defaultValuesettings.badgeGeneralsettings.judgesettings.effectInstantrulesllmsettings.judgeDescsettings.defaultValuesettings.badgeGeneralsettings.ignorePatternssettings.effectReloadsettings.ignorePatternsDescsettings.defaultValuesettings.badgeGeneralsettings.writeModelsettings.effectReloadsettings.writeModelDescsettings.defaultValuesettings.badgeGeneralsettings.depUnmet"
+   ]
+  },
+  {
+   "key": "settings.groupTools",
+   "fields": [
+    {
+     "id": "wm-tools-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-tools-enabled-desc"
+    },
+    {
+     "id": "wm-tools-maxWritesPerTurn",
+     "tag": "input",
+     "type": "number",
+     "value": 5,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 50,
+     "step": 1,
+     "describedBy": "wm-tools-maxWritesPerTurn-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.toolsEnabledsettings.effectInstantsettings.toolsEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.toolsMaxWritesPerTurnsettings.effectInstantsettings.toolsMaxWritesPerTurnDescsettings.defaultValuesettings.badgeGeneral"
+   ]
+  },
+  {
+   "key": "settings.groupIdentity",
+   "fields": [
+    {
+     "id": "wm-identity-mode",
+     "tag": "select",
+     "type": "",
+     "value": "auto",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-identity-mode-desc",
+     "options": [
+      {
+       "value": "auto",
+       "text": "auto"
+      },
+      {
+       "value": "fixed",
+       "text": "fixed"
+      }
+     ]
+    },
+    {
+     "id": "wm-identity-userId",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": true,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-identity-userId-desc"
+    },
+    {
+     "id": "wm-identity-roleId",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-identity-roleId-desc"
+    },
+    {
+     "id": "wm-identity-workspace",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-identity-workspace-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.identityModesettings.effectInstantautofixedsettings.identityModeDescsettings.defaultValuesettings.badgeGeneralsettings.identityUserIdsettings.effectInstantsettings.identityAutoNotesettings.defaultValuesettings.badgeGeneralsettings.identityRoleIdsettings.effectInstantsettings.identityRoleIdDescsettings.defaultValuesettings.badgeGeneralsettings.identityWorkspacesettings.effectInstantsettings.identityWorkspaceDescsettings.defaultValuesettings.badgeGeneral"
+   ]
+  },
+  {
+   "key": "settings.groupRules",
+   "fields": [
+    {
+     "id": "wm-rules-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-enabled-desc"
+    },
+    {
+     "id": "wm-rules-dir",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "~/.dsh/rules",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-dir-desc"
+    },
+    {
+     "id": "wm-rules-requireGit",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-requireGit-desc"
+    },
+    {
+     "id": "wm-rules-askMode",
+     "tag": "select",
+     "type": "",
+     "value": "panel+chat",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-askMode-desc",
+     "options": [
+      {
+       "value": "panel+chat",
+       "text": "settings.rulesAskPanelChat"
+      },
+      {
+       "value": "panel",
+       "text": "settings.rulesAskPanel"
+      },
+      {
+       "value": "off",
+       "text": "settings.rulesAskOff"
+      }
+     ]
+    },
+    {
+     "id": "wm-rules-llm",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-llm-desc"
+    },
+    {
+     "id": "wm-rules-maxProposals",
+     "tag": "input",
+     "type": "number",
+     "value": 20,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 200,
+     "step": 1,
+     "describedBy": "wm-rules-maxProposals-desc"
+    },
+    {
+     "id": "wm-rules-guardStrict",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-guardStrict-desc"
+    },
+    {
+     "id": "wm-rules-mirrorAuto",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-rules-mirrorAuto-desc"
+    },
+    {
+     "id": "wm-rules-askCooldownDays",
+     "tag": "input",
+     "type": "number",
+     "value": 30,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 3650,
+     "step": 1,
+     "describedBy": "wm-rules-askCooldownDays-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.rulesEnabledsettings.effectInstantsettings.rulesEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.rulesDirsettings.effectReloadsettings.rulesDirDescsettings.defaultValuesettings.badgeLocalsettings.rulesRequireGitsettings.effectReloadsettings.rulesRequireGitDescsettings.defaultValuesettings.badgeLocalsettings.rulesAskModesettings.effectReloadsettings.rulesAskPanelChatsettings.rulesAskPanelsettings.rulesAskOffsettings.rulesAskModeDescsettings.defaultValuesettings.badgeGeneralsettings.rulesLlmsettings.effectInstantsettings.rulesLlmDescsettings.defaultValuesettings.badgeNeedsConfigsettings.recommendsettings.rulesMaxProposalssettings.effectReloadsettings.rulesMaxProposalsDescsettings.defaultValuesettings.badgeGeneralsettings.rulesGuardStrictsettings.effectReloadsettings.rulesGuardStrictDescsettings.defaultValuesettings.badgeGeneralsettings.rulesMirrorAutosettings.effectReloadsettings.rulesMirrorAutoDescsettings.defaultValuesettings.badgeLocalsettings.rulesAskCooldownDayssettings.effectReloadsettings.rulesAskCooldownDaysDescsettings.defaultValuesettings.badgeGeneralsettings.rulesConfigLayerNote"
+   ]
+  },
+  {
+   "key": "settings.groupBackend",
+   "fields": [
+    {
+     "id": "wm-backend-mode",
+     "tag": "select",
+     "type": "",
+     "value": "local",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-backend-mode-desc",
+     "options": [
+      {
+       "value": "local",
+       "text": "local"
+      },
+      {
+       "value": "http",
+       "text": "http"
+      },
+      {
+       "value": "hybrid",
+       "text": "hybrid"
+      }
+     ]
+    },
+    {
+     "id": "wm-backend-id",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "whale-local",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-backend-id-desc"
+    },
+    {
+     "id": "wm-backend-url",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": true,
+     "placeholder": "http://127.0.0.1:8080",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-backend-url-desc"
+    },
+    {
+     "id": "wm-backend-timeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 3000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 200,
+     "max": 30000,
+     "step": 1,
+     "describedBy": "wm-backend-timeoutMs-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.backendModesettings.effectReloadlocalhttphybridsettings.backendModeDescsettings.defaultValuesettings.badgeGeneralsettings.backendIdsettings.effectReloadsettings.backendIdDescsettings.defaultValuesettings.badgeGeneralsettings.backendUrlsettings.effectReloadsettings.backendUrlDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.backendTimeoutsettings.effectReloadsettings.backendTimeoutDescsettings.defaultValuesettings.badgeNeedsConfig"
+   ]
+  },
+  {
+   "key": "settings.groupSync",
+   "fields": [
+    {
+     "id": "wm-sync-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-sync-enabled-desc"
+    },
+    {
+     "id": "wm-sync-mode",
+     "tag": "select",
+     "type": "",
+     "value": "off",
+     "disabled": true,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-sync-mode-desc",
+     "options": [
+      {
+       "value": "off",
+       "text": "off"
+      },
+      {
+       "value": "push",
+       "text": "push"
+      },
+      {
+       "value": "pull",
+       "text": "pull"
+      },
+      {
+       "value": "both",
+       "text": "both"
+      }
+     ]
+    },
+    {
+     "id": "wm-sync-intervalMin",
+     "tag": "input",
+     "type": "number",
+     "value": 15,
+     "disabled": true,
+     "placeholder": "",
+     "min": 1,
+     "max": 10080,
+     "step": 1,
+     "describedBy": "wm-sync-intervalMin-desc"
+    },
+    {
+     "id": "wm-sync-httpTimeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 800,
+     "disabled": true,
+     "placeholder": "",
+     "min": 200,
+     "max": 30000,
+     "step": 1,
+     "describedBy": "wm-sync-httpTimeoutMs-desc"
+    },
+    {
+     "id": "wm-sync-batch",
+     "tag": "input",
+     "type": "number",
+     "value": 100,
+     "disabled": true,
+     "placeholder": "",
+     "min": 1,
+     "max": 500,
+     "step": 1,
+     "describedBy": "wm-sync-batch-desc"
+    },
+    {
+     "id": "wm-sync-bridgeUrl",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": true,
+     "placeholder": "http://127.0.0.1:3099",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-sync-bridgeUrl-desc"
+    },
+    {
+     "id": "wm-sync-dryRun",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": true,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-sync-dryRun-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.syncEnabledsettings.effectInstantsettings.syncEnabledDescsettings.defaultValuesettings.badgeNeedsConfigsettings.recommendsettings.syncModesettings.effectInstantoffpushpullbothsettings.syncModeDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncIntervalsettings.effectReloadsettings.syncIntervalDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncHttpTimeoutsettings.effectInstantsettings.syncHttpTimeoutDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncBatchsettings.effectInstantsettings.syncBatchDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncBridgeUrlsettings.effectReloadsettings.syncBridgeUrlDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmetsettings.syncDryRunsettings.effectInstantsettings.syncDryRunDescsettings.defaultValuesettings.badgeNeedsConfigsettings.depUnmet"
+   ]
+  },
+  {
+   "key": "settings.groupReflect",
+   "fields": [
+    {
+     "id": "wm-reflect-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-reflect-enabled-desc"
+    },
+    {
+     "id": "wm-reflect-model",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-reflect-model-desc"
+    },
+    {
+     "id": "wm-reflect-idleMinutes",
+     "tag": "input",
+     "type": "number",
+     "value": 30,
+     "disabled": false,
+     "placeholder": "",
+     "min": 5,
+     "max": 1440,
+     "step": 1,
+     "describedBy": "wm-reflect-idleMinutes-desc"
+    },
+    {
+     "id": "wm-reflect-maxItems",
+     "tag": "input",
+     "type": "number",
+     "value": 8,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 32,
+     "step": 1,
+     "describedBy": "wm-reflect-maxItems-desc"
+    },
+    {
+     "id": "wm-reflect-maxRunsPerDay",
+     "tag": "input",
+     "type": "number",
+     "value": 24,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 96,
+     "step": 1,
+     "describedBy": "wm-reflect-maxRunsPerDay-desc"
+    },
+    {
+     "id": "wm-maintenance-suppressWindows",
+     "tag": "textarea",
+     "type": "",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-maintenance-suppressWindows-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.reflectEnabledsettings.effectReloadsettings.reflectEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.recommendsettings.reflectModelsettings.effectReloadsettings.reflectModelDescsettings.defaultValuesettings.badgeGeneralsettings.idleMinutessettings.effectReloadsettings.idleMinutesDescsettings.defaultValuesettings.badgeGeneralsettings.maxItemssettings.effectInstantsettings.maxItemsDescsettings.defaultValuesettings.badgeGeneralsettings.maxRunsPerDaysettings.effectReloadsettings.maxRunsPerDayDescsettings.defaultValuesettings.badgeGeneralsettings.maintenanceWindowssettings.effectInstantsettings.maintenanceWindowsDescsettings.defaultValuesettings.badgeGeneralsettings.maintenanceWindowsNote"
+   ]
+  },
+  {
+   "key": "settings.groupWrap",
+   "fields": [
+    {
+     "id": "wm-wrap-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-enabled-desc"
+    },
+    {
+     "id": "wm-wrap-explicit",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-explicit-desc"
+    },
+    {
+     "id": "wm-wrap-autoCostAck",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-autoCostAck-desc"
+    },
+    {
+     "id": "wm-wrap-idle",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-idle-desc"
+    },
+    {
+     "id": "wm-wrap-disposed",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-disposed-desc"
+    },
+    {
+     "id": "wm-wrap-idleMinutes",
+     "tag": "input",
+     "type": "number",
+     "value": 10,
+     "disabled": false,
+     "placeholder": "",
+     "min": 5,
+     "max": 1440,
+     "step": 1,
+     "describedBy": "wm-wrap-idleMinutes-desc"
+    },
+    {
+     "id": "wm-wrap-maxItems",
+     "tag": "input",
+     "type": "number",
+     "value": 8,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 32,
+     "step": 1,
+     "describedBy": "wm-wrap-maxItems-desc"
+    },
+    {
+     "id": "wm-wrap-maxRunsPerDay",
+     "tag": "input",
+     "type": "number",
+     "value": 4,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 96,
+     "step": 1,
+     "describedBy": "wm-wrap-maxRunsPerDay-desc"
+    },
+    {
+     "id": "wm-wrap-maxQueued",
+     "tag": "input",
+     "type": "number",
+     "value": 4,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 32,
+     "step": 1,
+     "describedBy": "wm-wrap-maxQueued-desc"
+    },
+    {
+     "id": "wm-wrap-ingest-mode",
+     "tag": "select",
+     "type": "",
+     "value": "auto",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-ingest-mode-desc",
+     "options": [
+      {
+       "value": "auto",
+       "text": "settings.wrapIngestAuto"
+      },
+      {
+       "value": "review",
+       "text": "settings.wrapIngestReview"
+      }
+     ]
+    },
+    {
+     "id": "wm-wrap-ingest-minConfidence",
+     "tag": "input",
+     "type": "number",
+     "value": 0.55,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "describedBy": "wm-wrap-ingest-minConfidence-desc"
+    },
+    {
+     "id": "wm-wrap-ingest-dropTaskInstructions",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-ingest-dropTaskInstructions-desc"
+    },
+    {
+     "id": "wm-wrap-report",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-report-desc"
+    },
+    {
+     "id": "wm-wrap-model",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-wrap-model-desc"
+    },
+    {
+     "id": "wm-wrap-maxMaterialChars",
+     "tag": "input",
+     "type": "number",
+     "value": 12000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1000,
+     "max": 50000,
+     "step": 1000,
+     "describedBy": "wm-wrap-maxMaterialChars-desc"
+    },
+    {
+     "id": "wm-wrap-spoolTtlHours",
+     "tag": "input",
+     "type": "number",
+     "value": 24,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 720,
+     "step": 1,
+     "describedBy": "wm-wrap-spoolTtlHours-desc"
+    },
+    {
+     "id": "wm-wrap-retentionDays",
+     "tag": "input",
+     "type": "number",
+     "value": 180,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 3650,
+     "step": 1,
+     "describedBy": "wm-wrap-retentionDays-desc"
+    },
+    {
+     "id": "wm-wrap-timeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 60000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 5000,
+     "max": 600000,
+     "step": 1000,
+     "describedBy": "wm-wrap-timeoutMs-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.wrapEnabledsettings.effectInstantsettings.wrapEnabledDesc",
+    "settings.wrapCostNotesettings.defaultValuesettings.badgeGeneralsettings.wrapExplicitsettings.effectInstantsettings.wrapExplicitDescsettings.defaultValuesettings.badgeGeneralsettings.wrapAutoCostAcksettings.effectInstantsettings.wrapAutoCostAckDesc",
+    "settings.wrapAutoCostAckNotesettings.defaultValuesettings.badgeGeneralsettings.wrapIdlesettings.effectInstantsettings.wrapIdleDescsettings.defaultValuesettings.badgeGeneralsettings.wrapDisposedsettings.effectInstantsettings.wrapDisposedDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIdleMinutessettings.effectReloadsettings.wrapIdleMinutesDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxItemssettings.effectInstantsettings.wrapMaxItemsDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxRunsPerDaysettings.effectReloadsettings.wrapMaxRunsPerDayDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxQueuedsettings.effectInstantsettings.wrapMaxQueuedDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIngestModesettings.effectInstantsettings.wrapIngestAutosettings.wrapIngestReviewsettings.wrapIngestModeDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIngestMinConfidencesettings.effectInstantsettings.wrapIngestMinConfidenceDescsettings.defaultValuesettings.badgeGeneralsettings.wrapIngestDropTasksettings.effectInstantsettings.wrapIngestDropTaskDescsettings.defaultValuesettings.badgeGeneralsettings.wrapReportsettings.effectInstantsettings.wrapReportDescsettings.defaultValuesettings.badgeGeneralsettings.wrapModelsettings.effectReloadsettings.wrapModelDescsettings.defaultValuesettings.badgeGeneralsettings.wrapMaxMaterialCharssettings.effectReloadsettings.wrapMaxMaterialCharsDescsettings.defaultValuesettings.badgeGeneralsettings.wrapSpoolTtlHourssettings.effectReloadsettings.wrapSpoolTtlHoursDescsettings.defaultValuesettings.badgeLocalsettings.wrapRetentionDayssettings.effectReloadsettings.wrapRetentionDaysDescsettings.defaultValuesettings.badgeLocalsettings.wrapTimeoutMssettings.effectReloadsettings.wrapTimeoutMsDescsettings.defaultValuesettings.badgeGeneralsettings.wrapNote"
+   ]
+  },
+  {
+   "key": "settings.groupAutoMemory",
+   "fields": [
+    {
+     "id": "wm-autoMemory-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-autoMemory-enabled-desc"
+    },
+    {
+     "id": "wm-autoMemory-retentionDays",
+     "tag": "input",
+     "type": "number",
+     "value": 30,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 3650,
+     "step": 1,
+     "describedBy": "wm-autoMemory-retentionDays-desc"
+    },
+    {
+     "id": "wm-autoMemory-maxPerRun",
+     "tag": "input",
+     "type": "number",
+     "value": 2,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "describedBy": "wm-autoMemory-maxPerRun-desc"
+    },
+    {
+     "id": "wm-autoMemory-model",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-autoMemory-model-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.autoMemoryEnabledsettings.effectInstantsettings.autoMemoryEnabledDesc",
+    "settings.autoMemoryCostNotesettings.defaultValuesettings.badgeGeneralsettings.autoMemoryRetentionsettings.effectReloadsettings.autoMemoryRetentionDescsettings.defaultValuesettings.badgeGeneralsettings.autoMemoryMaxPerRunsettings.effectInstantsettings.autoMemoryMaxPerRunDescsettings.defaultValuesettings.badgeGeneralsettings.autoMemoryModelsettings.effectReloadsettings.autoMemoryModelDescsettings.defaultValuesettings.badgeGeneralsettings.autoMemoryNote"
+   ]
+  },
+  {
+   "key": "settings.groupConsolidate",
+   "fields": [
+    {
+     "id": "wm-consolidate-enabled",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-consolidate-enabled-desc"
+    },
+    {
+     "id": "wm-consolidate-intervalHours",
+     "tag": "input",
+     "type": "number",
+     "value": 6,
+     "disabled": false,
+     "placeholder": "",
+     "min": 1,
+     "max": 168,
+     "step": 1,
+     "describedBy": "wm-consolidate-intervalHours-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.consolidateEnabledsettings.effectInstantsettings.consolidateEnabledDescsettings.defaultValuesettings.badgeGeneralsettings.consolidateIntervalsettings.effectReloadsettings.consolidateIntervalDescsettings.defaultValuesettings.badgeGeneral"
+   ]
+  },
+  {
+   "key": "settings.groupPrivacy",
+   "fields": [
+    {
+     "id": "wm-privacy-redact",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-privacy-redact-desc"
+    },
+    {
+     "id": "wm-privacy-retentionDays",
+     "tag": "input",
+     "type": "number",
+     "value": 0,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 3650,
+     "step": 1,
+     "describedBy": "wm-privacy-retentionDays-desc"
+    },
+    {
+     "id": "wm-privacy-jobPayloadTtlDays",
+     "tag": "input",
+     "type": "number",
+     "value": 0,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 3650,
+     "step": 1,
+     "describedBy": "wm-privacy-jobPayloadTtlDays-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.privacyRedactsettings.effectInstantsettings.privacyRedactDescsettings.defaultValuesettings.badgeGeneralsettings.privacyRetentionsettings.effectDailysettings.privacyRetentionDesc",
+    "settings.privacyDangersettings.defaultValuesettings.badgeLocalsettings.jobPayloadTtlDayssettings.effectReloadsettings.jobPayloadTtlDaysDescsettings.defaultValuesettings.badgeLocal"
+   ]
+  },
+  {
+   "key": "settings.groupEdges",
+   "fields": [
+    {
+     "id": "wm-edges-diffusion",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-edges-diffusion-desc"
+    },
+    {
+     "id": "wm-edges-minConf",
+     "tag": "input",
+     "type": "number",
+     "value": 0.6,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "describedBy": "wm-edges-minConf-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.edgesDiffusionsettings.effectInstantsettings.edgesDiffusionDescsettings.defaultValuesettings.badgeGeneralsettings.edgesMinConfsettings.effectInstantsettings.edgesMinConfDescsettings.defaultValuesettings.badgeGeneral"
+   ]
+  },
+  {
+   "key": "settings.groupPanel",
+   "fields": [
+    {
+     "id": "wm-panel-pollMs",
+     "tag": "input",
+     "type": "number",
+     "value": 60000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 5000,
+     "max": 600000,
+     "step": 1000,
+     "describedBy": "wm-panel-pollMs-desc"
+    },
+    {
+     "id": "wm-panel-allowRemote",
+     "tag": "input",
+     "type": "checkbox",
+     "value": false,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-panel-allowRemote-desc"
+    },
+    {
+     "id": "wm-panel-tab",
+     "tag": "select",
+     "type": "",
+     "value": "settings",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-panel-tab-desc",
+     "options": [
+      {
+       "value": "overview",
+       "text": "tab.overview"
+      },
+      {
+       "value": "memory",
+       "text": "tab.memory"
+      },
+      {
+       "value": "rules",
+       "text": "tab.rules"
+      },
+      {
+       "value": "recall",
+       "text": "tab.recall"
+      },
+      {
+       "value": "writes",
+       "text": "tab.writes"
+      },
+      {
+       "value": "settings",
+       "text": "tab.settings"
+      }
+     ]
+    }
+   ],
+   "copyKeys": [
+    "settings.pollMssettings.effectInstantsettings.pollMsDescsettings.defaultValuesettings.badgeLocalsettings.allowRemotesettings.effectInstantsettings.allowRemoteDescsettings.defaultValuesettings.badgeLocalsettings.panelTabsettings.effectInstanttab.overviewtab.memorytab.rulestab.recalltab.writestab.settingssettings.panelTabDescsettings.defaultValuesettings.badgeLocal"
+   ]
+  },
+  {
+   "key": "settings.groupAdvanced",
+   "fields": [
+    {
+     "id": "wm-advanced-logLevel",
+     "tag": "select",
+     "type": "",
+     "value": "warn",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-advanced-logLevel-desc",
+     "options": [
+      {
+       "value": "error",
+       "text": "error"
+      },
+      {
+       "value": "warn",
+       "text": "warn"
+      },
+      {
+       "value": "info",
+       "text": "info"
+      },
+      {
+       "value": "debug",
+       "text": "debug"
+      }
+     ]
+    },
+    {
+     "id": "wm-advanced-worker",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-advanced-worker-desc"
+    },
+    {
+     "id": "wm-advanced-traceId",
+     "tag": "input",
+     "type": "text",
+     "value": "",
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-advanced-traceId-desc"
+    },
+    {
+     "id": "wm-advanced-singleInstanceLock",
+     "tag": "input",
+     "type": "checkbox",
+     "value": true,
+     "disabled": false,
+     "placeholder": "",
+     "min": null,
+     "max": null,
+     "step": null,
+     "describedBy": "wm-advanced-singleInstanceLock-desc"
+    },
+    {
+     "id": "wm-advanced-keeperHandlerTimeoutMs",
+     "tag": "input",
+     "type": "number",
+     "value": 900000,
+     "disabled": false,
+     "placeholder": "",
+     "min": 0,
+     "max": 3600000,
+     "step": 1,
+     "describedBy": "wm-advanced-keeperHandlerTimeoutMs-desc"
+    }
+   ],
+   "copyKeys": [
+    "settings.logLevelsettings.effectInstanterrorwarninfodebugsettings.logLevelDescsettings.defaultValuesettings.badgeGeneralsettings.workersettings.effectInstantsettings.workerDescsettings.defaultValuesettings.badgeLocalsettings.traceIdsettings.effectInstantsettings.traceIdDescsettings.defaultValuesettings.badgeGeneralsettings.singleInstanceLocksettings.effectInstantsettings.singleInstanceLockDescsettings.defaultValuesettings.badgeLocalsettings.keeperHandlerTimeoutMssettings.effectInstantsettings.keeperHandlerTimeoutMsDescsettings.defaultValuesettings.badgeLocalsettings.restartNote"
+   ]
+  }
+ ]
+}
