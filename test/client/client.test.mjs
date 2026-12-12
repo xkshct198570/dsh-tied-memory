@@ -452,7 +452,9 @@ test('三个无控件字段补齐：backend.id / sync.bridgeUrl / sync.dryRun', 
     assert.ok(CLIENT.includes(`id: 'wm-${group}-${key}'`), `${group}.${key} 仍无控件`)
   }
   const start = CLIENT.indexOf('function normalizeConfig(config) {')
-  const end = CLIENT.indexOf('function configIssue(draft) {', start)
+  // 结束边界用“字段 spec”分片头（旧 configIssue 已随 spec 化删除，用旧标记会拿到 -1 让断言恒真）。
+  const end = CLIENT.indexOf('// 字段 spec 是设置页的唯一真源', start)
+  assert.ok(start >= 0 && end > start, 'normalizeConfig 切片边界失效')
   const body = CLIENT.slice(start, end)
   assert.match(body, /id: backend\.id/, 'normalizeConfig 未回读 backend.id')
   assert.match(body, /bridgeUrl: sync\.bridgeUrl/, 'normalizeConfig 未回读 sync.bridgeUrl')

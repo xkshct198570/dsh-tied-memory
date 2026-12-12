@@ -49,3 +49,30 @@ test('WP2 设置信息架构：三档固定、默认全收起、单列布局、�
   assert.match(CLIENT, /numberInput: \{[^}]*maxWidth: '180px'/, '数值输入未限宽')
 })
 
+
+test('组摘要与新增 UI 文案三语齐全（16 组摘要 + 索引/脏/搜索/确认）', () => {
+  const groups = ['recall', 'write', 'wrap', 'autoMemory', 'embed', 'rules', 'reflect', 'consolidate',
+    'identity', 'tools', 'edges', 'privacy', 'backend', 'sync', 'panel', 'advanced']
+  for (const group of groups) {
+    for (const lang of LANGS) {
+      const value = dicts[lang][`settings.summary.${group}`]
+      assert.equal(typeof value, 'string', `${lang} 缺 settings.summary.${group}`)
+      assert.ok(value.includes('{'), `${lang} 的 settings.summary.${group} 没有占位符（摘要必须参数化）`)
+    }
+  }
+  for (const key of ['settings.tierDaily', 'settings.tierAdvanced', 'settings.tierSystem',
+    'settings.stateOn', 'settings.stateOff', 'settings.changed', 'settings.changedCount',
+    'settings.resetField', 'settings.unsavedCount', 'settings.noChanges', 'settings.discard',
+    'settings.discardConfirm', 'settings.searchPlaceholder', 'settings.searchLabel',
+    'settings.searchClear', 'settings.searchEmpty', 'settings.matchCount', 'settings.goToField',
+    'settings.fieldRange', 'settings.fieldEnum', 'settings.retentionConfirm', 'settings.jobPayloadConfirm']) {
+    for (const lang of LANGS) {
+      assert.equal(typeof dicts[lang][key], 'string', `${lang} 缺 ${key}`)
+      assert.ok(dicts[lang][key].trim().length > 0, `${lang} 的 ${key} 为空`)
+    }
+  }
+  for (const lang of LANGS) {
+    const count = Object.keys(dicts[lang]).filter((key) => key.startsWith('settings.summary.')).length
+    assert.equal(count, 16, `${lang} 摘要键数应为 16`)
+  }
+})
