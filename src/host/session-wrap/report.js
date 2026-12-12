@@ -92,11 +92,18 @@ export function reportPhase({ runId, run, spool, distilled, items, api, backend,
       })
       const reconcile = distilled && distilled.reconcile ? distilled.reconcile : null
       const decisions = reconcile ? summarizeDecisions(reconcile, distilled) : null
+      // W-01：报告要用刷新后的 run（执行开始时传进来的快照没有 distill/reconcile 刚写的 token）。
+      const currentRun = (() => {
+        try { return withDb((db) => getRun(db, runId)) || run } catch { return run }
+      })()
       const markdown = renderWrapReport({
         decisions,
         run: {
-          id: runId, trigger: String(spool.trigger || run.trigger || ''),
-          day: dayStamp(now()), createdAt: run.created_at,
+          id: runId, trigger: String(spool.trigger || currentRun.trigger || ''),
+          day: dayStamp(now()), createdAt: currentRun.created_at,
+          // token 数量属安全元信息：只给四列数字，不带任何正文。
+          tokens_in: currentRun.tokens_in, tokens_out: currentRun.tokens_out,
+          tokens_cache_read: currentRun.tokens_cache_read, tokens_cache_write: currentRun.tokens_cache_write,
         },
         summary: distilled.summary || '',
         // 报告只认条目状态：ingested 只计数+node id；review 才打印正文；skipped 只打印分类码。

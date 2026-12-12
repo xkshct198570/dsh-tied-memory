@@ -274,11 +274,13 @@ export function listRuns(db, limit = 10) {
  */
 export function normalizeUsage(raw) {
   if (!raw || typeof raw !== 'object') return null
+  // 同时接受上游 TokenUsage（inputTokens…）与已归一的 {in,out,cacheRead,cacheWrite}：
+  // collectModelText 已在采集端归一，记账端若只认上游键会把 usage 再归零（W-01 死链）。
   const usage = {
-    in: intOrNull(raw.inputTokens),
-    out: intOrNull(raw.outputTokens),
-    cacheRead: intOrNull(raw.cacheReadTokens),
-    cacheWrite: intOrNull(raw.cacheWriteTokens),
+    in: intOrNull(raw.inputTokens ?? raw.in),
+    out: intOrNull(raw.outputTokens ?? raw.out),
+    cacheRead: intOrNull(raw.cacheReadTokens ?? raw.cacheRead),
+    cacheWrite: intOrNull(raw.cacheWriteTokens ?? raw.cacheWrite),
   }
   if (usage.in === null && usage.out === null && usage.cacheRead === null && usage.cacheWrite === null) return null
   return usage

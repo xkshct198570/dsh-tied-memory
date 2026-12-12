@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.6 — 2026-12-13（W-01 收尾 token 记账链路修复）
+
+0.10.5 发布后审查发现 W-01 两处“各自单测绿、串起来断”的死链；本版修复并补真链路回归。
+
+- **修复 usage 二次归零**：`collectModelText` 已把上游 `TokenUsage` 归一成 `{in,out,cacheRead,cacheWrite}`，
+  但 `addRunUsage` 只认上游 `inputTokens…` 键，导致归一对象再被归一成 NULL、token 永远不落库。
+  `normalizeUsage` 现在同时接受上游形状与已归一形状（字段级 `??`），并补 collect→记账链路断言。
+- **修复报告看不到用量**：`reportPhase` 用的是执行开始时的 run 快照，蒸馏/整合刚写入的 token 读不到；
+  现在报告阶段自行刷新该 run（只取四列数字，不带正文），收尾报告恢复「模型用量」行。
+- 新增回归：`distillPhase` 成功/坏 JSON 重试两次 usage 累加；真宿主 E2E（显式收尾 → status.latest.tokens → 报告 Markdown）。
+- 升级：schema 仍 **v9**（无迁移）；0.10.5 的 W-01 显示 `—` 属已知缺陷，0.10.6 修复。测试：`npm test` 1435 / pass 1434 / skip 1 / fail 0（2026-12-13 实测）。
+
+
 ## 0.10.5 — 2026-12-13（面板可用性 + 收尾批次收口 + 记忆健康/冲突/Markdown 导出）
 
 本版把「面板设置页优化」（已落 live、未发版）与 0.10.5 收尾批次一起发布。设计/验收真源：
@@ -15,6 +28,7 @@
 - **U4 引导与变化**：记忆库空态/搜索无结果给下一步；详情抽屉新增「这条记忆的变化」（`/evolution?node=<id>`，按节点过滤）。
 - **边界**：不动判重/准入/embed/召回打分（封板面）；不新增 Config 组；不新增外部服务/模型调用；U2/U3 远端（allowRemote）不可读。
 - **升级注意**：schema v8→v9 只加列；`openDb` 迁移前仍按既有闸门做整库快照（`data/backup/whale-*.db`）。**降级回 0.10.4 必须恢复该快照**：旧代码遇到版本 9 会以 `schema_incompatible` 拒绝打开，不能只装回旧包。
+- 已知问题（0.10.6 修复）：W-01 的 usage 在记账端被二次归一为 NULL，token 不落库；收尾报告也因快照过期缺用量行。
 - 测试：`npm test` **1431 / pass 1430 / skip 1 / fail 0**（2026-12-13 实测）；新增 startup kick、recall-test 身份、usage 归一/累加、schema v9 迁移、健康计数、冲突查询、Markdown 渲染/路由/按钮、详情变化等回归。
 
 
