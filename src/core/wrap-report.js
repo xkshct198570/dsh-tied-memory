@@ -31,6 +31,7 @@ export function renderDecisions(decisions) {
  * 清洁检查没执行时，也应该留下一条可读的收尾记录，而不是因为一个字段缺失整轮收尾失败。
  */
 import { createHash } from 'node:crypto'
+import { runTokens } from './wrap-runs.js'
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 const EMPTY = '（无）'
@@ -280,9 +281,15 @@ export function renderWrapReport({
   )
   const conclusion = typeof summary === 'string' && summary.trim() ? summary.trim() : NO_SUMMARY
   const itemsSection = renderIngestSection(items, renderDroppedNote(dropped))
+  // W-01：有 usage 才追加用量行；旧 run（全 NULL）保持与 0.10.4 逐字一致的元信息。
+  const tokens = runTokens(runMeta)
+  const usageLine = tokens
+    ? ` · 模型用量: 输入 ${tokens.in ?? 0} · 输出 ${tokens.out ?? 0}`
+      + ` · 缓存读 ${tokens.cacheRead ?? 0} · 缓存写 ${tokens.cacheWrite ?? 0} · 合计 ${tokens.total}`
+    : ''
   const metaLine = `trigger: ${trigger} · runId: ${runId} · 生成时间: ${
     typeof generatedAt === 'string' && generatedAt.trim() ? generatedAt.trim() : '-'
-  }`
+  }${usageLine}`
   return [
     `# 会话收尾报告 ${day}`,
     '',

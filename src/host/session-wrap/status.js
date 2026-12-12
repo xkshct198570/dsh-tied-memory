@@ -1,7 +1,10 @@
-// 职责：/wrap/status 的响应投影（队列位次/阶段/失败语义；无正文、无跨用户）；依赖：零 import。
+// 职责：/wrap/status 的响应投影（队列位次/阶段/失败语义/token 用量；无正文、无跨用户）。
+// 依赖：host → core/wrap-runs（只借用量投影，不读库）。
 //
 // 拆分（S1b）：门面只取数（latest/rows/spool/capture），字段形状集中在此，
 // 防止面板需要的新字段散落在门面分支里、也防止顺手把正文/spool 内容带出去。
+
+import { runTokens } from '../../core/wrap-runs.js'
 
 /**
  * 排队视图：无排队=null；有则 count/position（队首恒 1）/phase（排队恒 null）/materialHash。
@@ -93,6 +96,8 @@ export function buildWrapStatus({
       error: latest.error || '',
       reportAvailable: Boolean(latest.report_path),
       retrying: projectRetrying(latest, job),
+      // W-01：一次 run 的累计模型用量；全 NULL → null（面板显示 `—`，不估算）。
+      tokens: runTokens(latest),
     } : null,
     recent: Array.isArray(rows) ? rows : [],
     spool: spool || { files: 0, bytes: 0 },

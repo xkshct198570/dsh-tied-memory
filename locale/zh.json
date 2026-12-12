@@ -1064,6 +1064,8 @@
   "overview.wrapAutoMemory": "日常自动记忆：{state} · 今日 {n} 条",
   "overview.wrapAutoMemoryOn": "开",
   "overview.wrapAutoMemoryOff": "关",
+  "overview.wrapUsage": "模型用量：输入 {in} · 输出 {out} · 缓存 {cache} · 合计 {total}",
+  "overview.wrapUsageUnknown": "模型用量：—（宿主未上报，不估算）",
   "overview.wrapSkipAuto": "跳过自动收尾",
   "overview.wrapSkipAutoDesc": "只影响空闲/关闭自动触发，手动仍可收尾",
   "overview.wrapSessionSkipped": "已跳过自动",

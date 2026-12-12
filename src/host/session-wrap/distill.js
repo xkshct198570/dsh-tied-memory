@@ -6,7 +6,7 @@
  * 依赖方向：host → core/distill + core/wrap-runs；不 import 门面。
  */
 import { buildDistillPrompt, clampSummary, parseDistillOutput, validateDistillItems } from '../../core/distill.js'
-import { updateRun } from '../../core/wrap-runs.js'
+import { addRunUsage, normalizeUsage, updateRun } from '../../core/wrap-runs.js'
 
 /** 模型输出上限（字符）：超过只截断解析，不把异常大文本写进库。 */
 export const MODEL_OUTPUT_MAX = 100_000
@@ -25,8 +25,9 @@ export function distillRetryPrompt(prompt) {
 }
 
 /**
- * 模型输出收集：只收文本增量/文本块；超时由 AbortController 真正中断适配器请求。
+ * 模型输出收集：只收文本增量/文本块与末端的 usage；超时由 AbortController 真正中断适配器请求。
  * `reasoningChars` 只用于诊断（推理模型把预算烧在思考上时，文本为空而思考非空）。
+ * `usage` 来自 DSH `StreamChunk.type==='usage'`（0.2.2-rc.5）；适配器未上报时为 null（不估算）。
  */
 export async function collectModelText(llm, selection, prompt, {
   modelOverride = '', providerOverride = '', timeoutMs = 60_000, maxTokens = DISTILL_MAX_TOKENS,
@@ -43,6 +44,7 @@ export async function collectModelText(llm, selection, prompt, {
   let streamed = ''
   let blocked = ''
   let reasoningChars = 0
+  let usage = null
   try {
     const iterable = llm.stream({
       provider, model, temperature: 0.2, maxTokens, signal: ac.signal,
@@ -53,9 +55,10 @@ export async function collectModelText(llm, selection, prompt, {
       if (chunk?.type === 'text-delta' && typeof chunk.text === 'string') streamed += chunk.text
       else if (chunk?.type === 'block-end' && chunk.block?.type === 'text') blocked += String(chunk.block.text || '')
       else if (chunk?.type === 'reasoning-delta' && typeof chunk.text === 'string') reasoningChars += chunk.text.length
+      else if (chunk?.type === 'usage') usage = normalizeUsage(chunk.usage)
     }
     const text = streamed || blocked
-    return { ok: true, text: text.slice(0, MODEL_OUTPUT_MAX), reasoningChars }
+    return { ok: true, text: text.slice(0, MODEL_OUTPUT_MAX), reasoningChars, usage }
   } catch (err) {
     // AbortError 在不同适配器里形状不同：以 signal 为判据，不靠 message 字符串。
     const reason = ac.signal?.aborted ? 'model_timeout' : `model_error:${String(err?.message || err).slice(0, 160)}`
@@ -98,9 +101,17 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
       date: cfg.today || '',
     },
   )
+  /** 记录一次调用的用量；失败 fail-open（用量不是收尾主链路，但不能静默吞掉原因）。 */
+  const recordUsage = (raw) => {
+    if (!raw) return
+    try { withDb((db) => addRunUsage(db, runId, raw)) } catch (err) {
+      log(`[whale-memory] wrap run=${runId} usage record fail-open: ${err?.message || err}`)
+    }
+  }
   const got = await collectModelText(llm, selection, prompt, {
     modelOverride, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
   })
+  recordUsage(got.usage)
   if (!got.ok) {
     if (got.reason === 'no_model') {
       finalize(runId, 'skipped', { error: 'no_model' })
@@ -116,6 +127,7 @@ export async function distillPhase({ runId, run, spool, spoolPath, cfg, withDb, 
     const retry = await collectModelText(llm, selection, distillRetryPrompt(prompt), {
       modelOverride, providerOverride: cfg.provider, timeoutMs: cfg.timeoutMs,
     })
+    recordUsage(retry.usage)
     if (retry.ok) {
       parsed = parseDistillOutput(retry.text)
       if (!parsed.ok) {

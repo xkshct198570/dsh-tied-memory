@@ -64,7 +64,19 @@ export function decodeRun(row) {
     distilled: decodeJson(row.distilled_json),
     hygiene: decodeJson(row.hygiene_json),
     switchReady: decodeJson(row.switch_ready_json),
+    // v9：NULL 与 0 语义不同（未上报 vs 真 0 token），必须原样保留。
+    tokens_in: intOrNull(row.tokens_in),
+    tokens_out: intOrNull(row.tokens_out),
+    tokens_cache_read: intOrNull(row.tokens_cache_read),
+    tokens_cache_write: intOrNull(row.tokens_cache_write),
   }
+}
+
+/** 可空整数归一：非有限/负数/空 → null，其余向下取整。 */
+function intOrNull(value) {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null
 }
 
 /**
@@ -249,4 +261,80 @@ export function listRuns(db, limit = 10) {
   return db.prepare(`SELECT id,session_id,material_hash,state,trigger,user_id,role_id,workspace,
     job_id,attempts,phase,candidates,rule_proposals,open_loops,report_path,error,created_at,updated_at
     FROM wrap_runs ORDER BY id DESC LIMIT ?`).all(lim).map(decodeRun)
+}
+
+/**
+ * 归一上游 `TokenUsage`（DSH `llm.stream` 的 `chunk.type==='usage'`）。
+ *
+ * 字段语义（DSH 0.2.2-rc.5 契约）：inputTokens 是**未命中缓存**的输入；缓存读/写分列；
+ * 适配器拿不到时字段可缺。全空返回 null——绝不把“没上报”折成 0。
+ *
+ * @param {object|null|undefined} raw
+ * @returns {{in:number|null, out:number|null, cacheRead:number|null, cacheWrite:number|null}|null}
+ */
+export function normalizeUsage(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const usage = {
+    in: intOrNull(raw.inputTokens),
+    out: intOrNull(raw.outputTokens),
+    cacheRead: intOrNull(raw.cacheReadTokens),
+    cacheWrite: intOrNull(raw.cacheWriteTokens),
+  }
+  if (usage.in === null && usage.out === null && usage.cacheRead === null && usage.cacheWrite === null) return null
+  return usage
+}
+
+/**
+ * 把一次模型调用的用量累加进 run（同一 run 的蒸馏首跑/重试、整合调用都累加）。
+ *
+ * 为什么走专用函数而不是 updateRun 白名单：token 列必须按字段求和，直接覆写会丢前一次调用；
+ * 白名单是“调用方显式写列”的入口，不适合累加语义。
+ *
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {number|string} id
+ * @param {object} rawUsage 上游 TokenUsage
+ * @returns {{ok:boolean, tokens?:object|null, error?:string}}
+ */
+export function addRunUsage(db, id, rawUsage) {
+  const usage = normalizeUsage(rawUsage)
+  if (!usage) return { ok: false, error: 'no_usage' }
+  const row = db.prepare('SELECT tokens_in,tokens_out,tokens_cache_read,tokens_cache_write FROM wrap_runs WHERE id=?')
+    .get(Number(id))
+  if (!row) return { ok: false, error: 'not_found' }
+  const sum = (current, add) => (current === null && add === null
+    ? null
+    : Number(intOrNull(current) || 0) + Number(intOrNull(add) || 0))
+  const next = {
+    tokens_in: sum(row.tokens_in, usage.in),
+    tokens_out: sum(row.tokens_out, usage.out),
+    tokens_cache_read: sum(row.tokens_cache_read, usage.cacheRead),
+    tokens_cache_write: sum(row.tokens_cache_write, usage.cacheWrite),
+  }
+  db.prepare(`UPDATE wrap_runs SET tokens_in=?, tokens_out=?, tokens_cache_read=?, tokens_cache_write=?, updated_at=?
+    WHERE id=?`).run(next.tokens_in, next.tokens_out, next.tokens_cache_read, next.tokens_cache_write,
+    Date.now() / 1000, Number(id))
+  return { ok: true, tokens: next }
+}
+
+/**
+ * 面板/API 用的用量投影：全 NULL → null（显示 `—`），否则给合计。
+ *
+ * total 口径：未命中输入 + 输出 + 缓存读 + 缓存写（与 DSH “billed input = 三段之和”一致）。
+ *
+ * @param {object|null|undefined} run decodeRun 结果或同名列对象
+ * @returns {{in:number|null, out:number|null, cacheRead:number|null, cacheWrite:number|null, total:number}|null}
+ */
+export function runTokens(run) {
+  if (!run || typeof run !== 'object') return null
+  const tokens = {
+    in: intOrNull(run.tokens_in),
+    out: intOrNull(run.tokens_out),
+    cacheRead: intOrNull(run.tokens_cache_read),
+    cacheWrite: intOrNull(run.tokens_cache_write),
+  }
+  if (tokens.in === null && tokens.out === null && tokens.cacheRead === null && tokens.cacheWrite === null) return null
+  return {
+    ...tokens,
+    total: Number(tokens.in || 0) + Number(tokens.out || 0) + Number(tokens.cacheRead || 0) + Number(tokens.cacheWrite || 0),
+  }
 }

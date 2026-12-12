@@ -9,7 +9,7 @@
  */
 import { buildReconcilePrompt, parseReconcileOutput, validateDecisions } from '../../core/reconcile.js'
 import { search } from '../../core/search.js'
-import { updateRun } from '../../core/wrap-runs.js'
+import { addRunUsage, updateRun } from '../../core/wrap-runs.js'
 import { recordWrite } from '../../core/writer.js'
 import { ingestItem, runPatchOf } from './ingest.js'
 import { collectModelText } from './distill.js'
@@ -87,6 +87,12 @@ export async function reconcilePhase({ runId, distilled, spool, cfg, withDb, get
   const got = await collectModelText(llm, selection, prompt, {
     modelOverride: cfg?.model, providerOverride: cfg?.provider, timeoutMs: cfg?.timeoutMs,
   })
+  // W-01：整合是同一 run 的第二次模型调用；用量与蒸馏累加，失败不阻断决策链路。
+  if (got.usage) {
+    try { withDb((db) => addRunUsage(db, runId, got.usage)) } catch (err) {
+      log(`[whale-memory] wrap run=${runId} usage record fail-open: ${err?.message || err}`)
+    }
+  }
   if (!got.ok) {
     log(`[whale-memory] wrap run=${runId} reconcile model failed reason=${got.reason} neighbors=${neighbors.length}`)
     return { ok: false, reason: String(got.reason || 'model_error'), neighbors }

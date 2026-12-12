@@ -1064,6 +1064,8 @@
   "overview.wrapAutoMemory": "日常の自動メモリ：{state} · 本日 {n} 件",
   "overview.wrapAutoMemoryOn": "オン",
   "overview.wrapAutoMemoryOff": "オフ",
+  "overview.wrapUsage": "モデル使用量：入力 {in} · 出力 {out} · キャッシュ {cache} · 合計 {total}",
+  "overview.wrapUsageUnknown": "モデル使用量：—（ホスト未報告。推計しません）",
   "overview.wrapSkipAuto": "自動収尾をスキップ",
   "overview.wrapSkipAutoDesc": "アイドル/クローズ時のみ。手動は常に可能",
   "overview.wrapSessionSkipped": "自動スキップ中",

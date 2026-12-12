@@ -1064,6 +1064,8 @@
   "overview.wrapAutoMemory": "Daily auto memory: {state} · {n} today",
   "overview.wrapAutoMemoryOn": "on",
   "overview.wrapAutoMemoryOff": "off",
+  "overview.wrapUsage": "Model usage: input {in} · output {out} · cache {cache} · total {total}",
+  "overview.wrapUsageUnknown": "Model usage: — (host did not report; not estimated)",
   "overview.wrapSkipAuto": "Skip auto wrap",
   "overview.wrapSkipAutoDesc": "Only affects idle/dispose triggers; manual still works",
   "overview.wrapSessionSkipped": "auto skipped",

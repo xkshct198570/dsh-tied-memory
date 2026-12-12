@@ -22,7 +22,7 @@ import { bool, num, value } from '../shared/config-values.js'
 import { autoMemoryOf, autoTriggerOf } from '../shared/auto-memory.js'
 import { dayStamp, dayStartSecond } from '../shared/day-stamp.js'
 import { createProposal } from '../core/rule-proposal.js'
-import { getRun, latestRun, markRunAttempt, countRunsToday } from '../core/wrap-runs.js'
+import { getRun, latestRun, markRunAttempt, countRunsToday, runTokens } from '../core/wrap-runs.js'
 import { createWrapQueue } from '../core/wrap-queue.js'
 import { setSkipAuto, skipAutoMap, skipAutoOf } from '../core/wrap-prefs.js'
 import {
@@ -421,12 +421,14 @@ export function installSessionWrap(ctx, {
       episodesToday = withDb((db) => Number(db.prepare(
         `SELECT count(*) AS n FROM nodes WHERE origin='auto-memory' AND status='active' AND created_at>=?${scoped.sql}`,
       ).get(dayStartSecond(now()), ...scoped.params)?.n || 0))
-      rows = withDb((db) => db.prepare(`SELECT id,state,trigger,created_at,updated_at,error,candidates,rule_proposals,open_loops
+      rows = withDb((db) => db.prepare(`SELECT id,state,trigger,created_at,updated_at,error,candidates,rule_proposals,open_loops,
+        tokens_in,tokens_out,tokens_cache_read,tokens_cache_write
         FROM wrap_runs${scopedWhere} ORDER BY id DESC LIMIT 5`).all(...scoped.params)).map((row) => ({
         id: Number(row.id), state: row.state, trigger: row.trigger,
         createdAt: Number(row.created_at), updatedAt: Number(row.updated_at),
         error: row.error || '', candidates: Number(row.candidates || 0),
         ruleProposals: Number(row.rule_proposals || 0), openLoops: Number(row.open_loops || 0),
+        tokens: runTokens(row),
       }))
     } catch (err) {
       return { ok: false, error: 'db_error', detail: String(err?.message || err).slice(0, 160) }

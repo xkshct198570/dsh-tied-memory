@@ -177,3 +177,22 @@ test('renderWrapReport：ingested 只列计数+node id，skipped 只列分类码
   assert.ok(!report.includes('过期状态正文'))
   assert.match(report, /待审 1 条（正文仅供人工审核）：\n- \[fact\] 待审正文必须出现/)
 })
+
+test('W-01：有 usage 时元信息追加模型用量，无 usage 时保持旧行逐字不变', () => {
+  const withUsage = renderWrapReport({
+    run: {
+      day: '2026-12-13', trigger: 'manual', runId: 9,
+      tokens_in: 1234, tokens_out: 56, tokens_cache_read: 8000, tokens_cache_write: 0,
+    },
+    summary: '用量',
+    generatedAt: '2026-12-13T03:00:00+08:00',
+  })
+  assert.match(withUsage, /模型用量: 输入 1234 · 输出 56 · 缓存读 8000 · 缓存写 0 · 合计 9290/)
+  const without = renderWrapReport({
+    run: { day: '2026-12-13', trigger: 'manual', runId: 10 },
+    summary: '旧行',
+    generatedAt: '2026-12-13T03:00:00+08:00',
+  })
+  assert.ok(!without.includes('模型用量'), '无 usage 不得写 0 或占位')
+  assert.match(without, /trigger: manual · runId: 10 · 生成时间: 2026-12-13T03:00:00\+08:00/)
+})

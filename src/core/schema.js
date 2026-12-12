@@ -28,18 +28,23 @@
  */
 import { qualityOrderSql } from './node-rank.js'
 
-export const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 
 /**
  * 对既有表的加法列：[表, 列, 类型]。迁移与 DDL 必须保持一致。
  * v1→v2：writes.payload（影子候选决策载荷）。
  * v2→v3：nodes.pinned（规则置顶标记）。
  * v6→v7：nodes.layer（分层标签；NULL=未分层）。
+ * v8→v9：wrap_runs.tokens_*（一次收尾的模型用量；NULL=宿主未上报，不估算）。
  */
 const ADDITIVE_COLUMNS = [
   ['writes', 'payload', 'TEXT'],
   ['nodes', 'pinned', 'INTEGER NOT NULL DEFAULT 0'],
   ['nodes', 'layer', 'TEXT'],
+  ['wrap_runs', 'tokens_in', 'INTEGER'],
+  ['wrap_runs', 'tokens_out', 'INTEGER'],
+  ['wrap_runs', 'tokens_cache_read', 'INTEGER'],
+  ['wrap_runs', 'tokens_cache_write', 'INTEGER'],
 ]
 
 export const DDL = `
@@ -256,7 +261,12 @@ CREATE TABLE IF NOT EXISTS wrap_runs (
   switch_ready_json TEXT,
   error             TEXT NOT NULL DEFAULT '',
   created_at        REAL NOT NULL,
-  updated_at        REAL NOT NULL
+  updated_at        REAL NOT NULL,
+  -- v9：模型用量（TokenUsage 口径；NULL=宿主未上报）。缓存读/写分列，不折叠成一个“cached”。
+  tokens_in         INTEGER,
+  tokens_out        INTEGER,
+  tokens_cache_read INTEGER,
+  tokens_cache_write INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_wrap_runs_created ON wrap_runs(created_at);
 CREATE INDEX IF NOT EXISTS idx_wrap_runs_state   ON wrap_runs(state, updated_at);
@@ -413,9 +423,18 @@ export function migrateWrapRunsV6(db) {
       switch_ready_json TEXT,
       error             TEXT NOT NULL DEFAULT '',
       created_at        REAL NOT NULL,
-      updated_at        REAL NOT NULL
+      updated_at        REAL NOT NULL,
+      tokens_in         INTEGER,
+      tokens_out        INTEGER,
+      tokens_cache_read INTEGER,
+      tokens_cache_write INTEGER
     )`)
-    db.exec('INSERT INTO wrap_runs_v6 SELECT * FROM wrap_runs')
+    // 显式列清单：v9 起 v6 重建表比旧表多 token 列，`SELECT *` 会列数不匹配。
+    // 旧表没有 token 列时按 NULL 落（迁移后语义＝未上报，正好符合 v9 契约）。
+    const columns = 'id,session_id,material_hash,state,trigger,user_id,role_id,workspace,job_id,attempts,phase,'
+      + 'summary,distilled_json,candidates,rule_proposals,open_loops,report_path,hygiene_json,'
+      + 'switch_ready_json,error,created_at,updated_at'
+    db.exec(`INSERT INTO wrap_runs_v6 (${columns}) SELECT ${columns} FROM wrap_runs`)
     db.exec('DROP TABLE wrap_runs')
     db.exec('ALTER TABLE wrap_runs_v6 RENAME TO wrap_runs')
     db.exec('CREATE INDEX IF NOT EXISTS idx_wrap_runs_created ON wrap_runs(created_at)')
