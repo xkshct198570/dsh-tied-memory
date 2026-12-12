@@ -294,3 +294,51 @@ test('Config 的每个可选组都必须登记在 CONFIG_GROUPS（防新组漏�
   const missing = groups.filter((key) => !CONFIG_GROUPS.includes(key))
   assert.deepEqual(missing, [], `CONFIG_GROUPS 缺少 Config 组：${missing.join(',')}`)
 })
+
+test('POST /config：改摘要预算立刻重渲染 AGENTS（保存即生效，不停留在旧文件）', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { writeRule } = await import('../../src/core/rule-store.js')
+  const { agentsPathOf, RULES_BEGIN, RULES_END } = await import('../../src/core/rule-render.js')
+  const home = mkdtempSync(join(tmpdir(), 'whale-budget-render-'))
+  try {
+    const rulesDir = join(home, 'rules')
+    mkdirSync(rulesDir, { recursive: true })
+    const longText = `必须保留这条超长规则用来验证摘要预算：${'很长的规则正文'.repeat(30)}`
+    writeRule(rulesDir, {
+      front: {
+        key: 'rule-budget-render', type: 'rule', number: 1, priority: 'P1', scope: 'global',
+        role: '', modality: 'must', action: '', object: '', conditions: [], exceptions: [],
+        status: 'active', merged_into: '', superseded_by: '', created: '2026-12-13', updated: '2026-12-13',
+        version: 1, origin: 'unit',
+      },
+      text: longText,
+    }, { git: false })
+    const agentsPath = agentsPathOf(rulesDir)
+    writeFileSync(agentsPath, `# 说明书\n\n${RULES_BEGIN}\n\n${RULES_END}\n`, 'utf8')
+    const runtime = Config({
+      identity: { ...identity },
+      panel: { allowRemote: false },
+      rules: { dir: rulesDir, enabled: true, renderAgents: true, summaryBudgetChars: 6000 },
+    })
+    const { renderAgentsPayload } = await import('../../src/host/rules-routes/render-mirror.js')
+    renderAgentsPayload({ config: runtime, log: () => {} })
+    const { ctx } = fakeEditor({ rules: { dir: rulesDir, summaryBudgetChars: 6000 } })
+    const { base, close } = await startServer(runtime, ctx)
+    try {
+      const wide = readFileSync(agentsPath, 'utf8')
+      const saved = await postConfig(base, { rules: { summaryBudgetChars: 200 } })
+      assert.equal(saved.status, 200)
+      assert.equal(saved.body.ok, true)
+      assert.ok(saved.body.agents && saved.body.agents.ok, '保存必须带回重渲染结果')
+      assert.equal(saved.body.agents.changed, true)
+      const narrow = readFileSync(agentsPath, 'utf8')
+      assert.notEqual(narrow, wide, '预算变了，AGENTS 摘要块必须真的重渲染')
+      assert.ok(narrow.length < wide.length, '预算调小后摘要应更短')
+      const body = await getConfig(base)
+      assert.equal(body.config.rules.summaryBudgetChars, 200, '保存值必须回读为 200')
+      assert.equal(body.config.rules.summaryBudgetChars !== 6000, true)
+    } finally { await close() }
+  } finally { rmSync(home, { recursive: true, force: true }) }
+})

@@ -25,6 +25,15 @@ function makeBackend(t) {
   return backend
 }
 
+/** 造一条 active episodic（素材指纹闸需要"有素材"才会真入队）。 */
+function seedEpisode(backend, ident = identity) {
+  const ts = Date.now() / 1000
+  backend.withDb((db) => db.prepare(`INSERT INTO nodes (id,text,text_hash,text_bigrams,level,memory_type,source,status,
+    role_id,user_id,workspace,tags,context_note,weight,pinned,layer,hits,vector_state,origin,created_at,updated_at)
+    VALUES (?,?,?,?, 'important','episodic','self','active','',?,?, '[]','',1,0,'fact',0,'none','auto-memory',?,?)`)
+    .run(`seed-ep-${ts}`, '今天处理过一次素材指纹测试', 'seedhash', '素材 指纹 测试', ident.userId, ident.workspace, ts, ts))
+}
+
 /** 直接造 jobs 行（不跑反思，避免依赖模型）：created_at 落在今天。 */
 function seed(backend, reason, state = 'done', ts = Date.now() / 1000) {
   return backend.withDb((db) => db.prepare(
@@ -45,7 +54,7 @@ const baseConfig = (over = {}) => ({
   maintenance: { suppressWindows: [] },
 })
 
-test('日限按当日 jobs 汇总：新建实例（=重启）后同日仍不超限；手动行不计入', (t) => {
+test('日限按当日 jobs 汇总：新建实例（=重启）后同日仍不超限；手动行不计入', async (t) => {
   const backend = makeBackend(t)
   const seen = []
   const keeper = createKeeper({ store: backend, config: {}, log: (line) => seen.push(line), intervalMs: 3600_000 })
@@ -59,12 +68,12 @@ test('日限按当日 jobs 汇总：新建实例（=重启）后同日仍不超�
   // 新实例：内存计数为 0，只有落库汇总能挡住。
   const scheduler = makeScheduler(backend, keeper, baseConfig(), seen)
   t.after(() => scheduler.dispose())
-  const out = scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
+  const out = await scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
   assert.equal(out.ok, false)
   assert.equal(out.reason, 'daily_limit')
 })
 
-test('手动行不占日限：只有 manual 行时自动仍可入队（payload 带 reason）', (t) => {
+test('手动行不占日限：只有 manual 行时自动仍可入队（payload 带 reason）', async (t) => {
   const backend = makeBackend(t)
   const seen = []
   const keeper = createKeeper({ store: backend, config: {}, log: (line) => seen.push(line), intervalMs: 3600_000 })
@@ -74,16 +83,18 @@ test('手动行不占日限：只有 manual 行时自动仍可入队（payload �
 
   const scheduler = makeScheduler(backend, keeper, baseConfig({ maxRunsPerDay: 1 }), seen)
   t.after(() => scheduler.dispose())
-  const out = scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
+  seedEpisode(backend)
+  const out = await scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
   assert.equal(out.ok, true)
   assert.equal(out.scheduled, true)
   const row = backend.withDb((db) => db.prepare(
     "SELECT payload FROM jobs WHERE id=?",
   ).get(out.jobId))
   assert.equal(JSON.parse(row.payload).reason, 'turn_steps')
+  assert.ok(JSON.parse(row.payload).materialHash, '自动入队必须带素材指纹（跨重启判据）')
 })
 
-test('查询故障回落内存计数并留可见日志（fail-open 不得静默）', (t) => {
+test('查询故障回落内存计数并留可见日志（fail-open 不得静默）', async (t) => {
   const seen = []
   let enqueued = 0
   const fakeKeeper = {
@@ -98,9 +109,10 @@ test('查询故障回落内存计数并留可见日志（fail-open 不得静默�
     getLlm: () => null, getSelection: () => null, log: (line) => seen.push(line),
   })
   t.after(() => scheduler.dispose())
-  const first = scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'idle' })
+  seedEpisode(backend)
+  const first = await scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'idle' })
   assert.equal(first.ok, true)
-  const second = scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'idle' })
+  const second = await scheduler.scheduleAuto({ identity, sessionId: 's1', reason: 'idle' })
   assert.equal(second.ok, false)
   assert.equal(second.reason, 'daily_limit', '回落计数必须仍然生效')
   assert.ok(seen.some((line) => line.includes('daily count fallback to memory')),

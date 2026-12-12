@@ -340,6 +340,30 @@ export function createKeeper({
       })?.n || 0)
     },
 
+    /**
+     * 最近一次成功完成（state='done'）的某 kind job payload（已过终态脱敏）。
+     *
+     * Why：反思的「素材指纹」要跨重启存活，又不能新增表/列。jobs 终态 payload 白名单本来就保留
+     * `materialHash` 与 `identity`（终态脱敏后无正文），因此把上次成功整理的指纹读回来是现有数据，
+     * 不需要第二处持久化。
+     *
+     * @param {string} kind
+     * @returns {object|null} 解析失败/无记录返回 null
+     */
+    lastDonePayload(kind) {
+      const key = String(kind || '')
+      try {
+        const row = store.withDb((db) => db.prepare(
+          // 按完成时间取最近一次（job id 不等于完成顺序：重排/重试会让旧 id 更晚完成）。
+          "SELECT payload FROM jobs WHERE kind=? AND state='done' ORDER BY updated_at DESC, id DESC LIMIT 1",
+        ).get(key))
+        return row ? safeJson(row.payload) : null
+      } catch (err) {
+        log(`[whale-memory] keeper lastDonePayload(${key}) fail-open: ${err?.message || err}`)
+        return null
+      }
+    },
+
     /** 队列快照（面板用）：running/queued/failed 为**计数**，不是布尔。 */
     status() {
       const rows = store.withDb((db) => db.prepare(`SELECT id, kind, state, attempts, next_at, last_error

@@ -16,7 +16,7 @@ import {
 
 export async function handleConfigSync({
   req, res, path, method, config, backend, identity, identityView, identityOverride, runtimeIdentity,
-  ctx, log, traceId, reflect, keeper = null, sendJson, sendMethodNotAllowed,
+  ctx, log, traceId, reflect, keeper = null, afterConfigSave = null, sendJson, sendMethodNotAllowed,
 }) {
     if (path === `${PREFIX}/sync`) {
       if (req.method !== 'POST') return sendMethodNotAllowed(res, 'POST')
@@ -121,7 +121,14 @@ export async function handleConfigSync({
         saved = readBackConfig(editor, ctx.fiber.entry, saved)
           || deepMergeLeaf(echoConfig(config), patch)
         syncRuntimeConfig(config, saved)
-        return sendJson(res, 200, { ok: true })
+        // 摘要预算等「渲染时读取」的字段：保存即重渲染一次，保证下一轮看到的就是新预算。
+        let agents = null
+        try {
+          agents = typeof afterConfigSave === 'function' ? afterConfigSave({ patch, config }) : null
+        } catch (err) {
+          log(`[whale-memory] config post-save hook fail-open: ${err?.message || err}`)
+        }
+        return sendJson(res, 200, agents ? { ok: true, agents } : { ok: true })
       } catch (err) {
         log(`[whale-memory] config save fail: ${err?.message || err}`)
         return sendJson(res, 501, { ok: false, error: 'config_save_failed' })

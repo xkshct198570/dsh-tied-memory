@@ -813,7 +813,8 @@ export function installHook(ctx, {
       // 5) 合并：规则前缀在前（约束先于证据），召回在后，提示行在末尾；全空时不留空 entry。
       //    提示行（收录确认/待人工处理/提案问句）单列记账：它同属注入字节，但不是规则本体。
       const noticeText = [...notices, askLine].filter(Boolean).join('\n')
-      if (noticeText) recordNoticeInjection(ref, charCount(noticeText))
+      // 每步都写（空串记 0）：同一步/匿名槽被复用时，上一回的提示字数不得残留成假事实。
+      recordNoticeInjection(ref, charCount(noticeText))
       const parts = [rulesPrefix, recallPrefix, noticeText].filter(Boolean)
       if (parts.length) cache.set(sid, { text: parts.join('\n'), exp: Date.now() + CACHE_TTL_MS })
     } catch (err) {

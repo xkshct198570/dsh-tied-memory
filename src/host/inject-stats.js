@@ -60,6 +60,10 @@ function ensure(ref) {
   const hit = steps.get(key)
   if (hit) {
     hit.at = Date.now()
+    // LRU：同一步的后续记录（hook 先建槽、profile 后补记）必须把它挪到队尾，
+    // 否则"最老一步"按首次写入排序，正在更新的步可能先被淘汰，`lastInjection` 就丢掉活事实。
+    steps.delete(key)
+    steps.set(key, hit)
     return hit
   }
   const entry = {

@@ -3,7 +3,7 @@
  *
  * - 提示词/解析在 `reflect-prompt.js`（纯函数，可脱库测试）。
  * - runReflect：读近期 episodic → DSH 默认模型（ctx.llm.stream）→ 解析 JSON → 落库（source=self）。
- * - 调度：单一自动闸 scheduleAuto（enabled/队列/日限/峰时）供空闲 tick 与 turn 触发共用；
+ * - 调度：单一自动闸 scheduleAuto（enabled/队列/日限/峰时/素材指纹）供空闲 tick 与 turn 触发共用；
  *   手动 trigger 绕过峰时/日限但仍要求身份。身份由调用方显式传入（架构书 §5.5.1）：
  *   run() 不再现取 Config 身份，缺 userId/workspace 一律 identity_required。
  */
@@ -12,6 +12,7 @@ import { ingestPolicyOf } from '../shared/ingest-policy.js'
 import { layerOfMemoryType } from '../shared/layers.js'
 import { compileSuppressWindows, inSuppressWindow, localDayKey, localDayStart } from '../shared/maintenance-window.js'
 import { memoryPressure } from '../shared/memory-guard.js'
+import { contentHash } from './tokenize.js'
 import { buildReflectPrompt, parseReflectOutput } from './reflect-prompt.js'
 
 /**
@@ -55,6 +56,87 @@ function identityOf(raw) {
     workspace: String(raw.workspace || '').trim(),
   }
   return ident.userId && ident.workspace ? ident : null
+}
+
+/**
+ * 素材指纹（反思收口的唯一判据）：最近 20 条 active episodic 的 id 集合 + 最新 created_at，
+ * 经 contentHash 压成短串。id 集合能发现"素材窗口换了一批"，created_at 能发现"来了新素材"；
+ * 只比 id 数量/条数会把"删一条又来一条"误判为未变。
+ *
+ * @param {Array<{ id?: unknown, created_at?: unknown }>} items
+ * @returns {{ count:number, hash:string }}
+ */
+function materialFingerprintOf(items) {
+  const rows = Array.isArray(items) ? items : []
+  const ids = rows.map((item) => String(item?.id ?? '')).filter(Boolean).sort()
+  let newest = 0
+  for (const item of rows) {
+    const ts = Number(item?.created_at)
+    if (Number.isFinite(ts) && ts > newest) newest = ts
+  }
+  return { count: rows.length, hash: contentHash(`${ids.join('\n')}\n#${newest}`) }
+}
+
+/** 反思身份槽键（与 runReflect 的分区口径一致：userId+roleId+workspace）。 */
+function identityKeyOf(ident) {
+  return `${ident.userId}\u0000${ident.roleId}\u0000${ident.workspace}`
+}
+
+/**
+ * 「上一次成功整理到的素材指纹」：进程内缓存优先，跨重启由 keeper 的终态 job payload 兜底
+ * （`materialHash` 与 `identity` 在 jobs 终态白名单里，脱敏后仍可读，不需要新表/新列）。
+ *
+ * @param {{ keeper?:any, lastMaterial?:Map<string,string>, ident:object }} args
+ * @returns {string} 没有可用记录返回 ''
+ */
+function previousMaterialHash({ keeper = null, lastMaterial = null, ident }) {
+  const key = identityKeyOf(ident)
+  const memo = lastMaterial && typeof lastMaterial.get === 'function' ? lastMaterial.get(key) : ''
+  if (memo) return String(memo)
+  if (!keeper || typeof keeper.lastDonePayload !== 'function') return ''
+  try {
+    const payload = keeper.lastDonePayload('reflect')
+    const hash = payload && typeof payload === 'object' ? String(payload.materialHash || '') : ''
+    const prevIdent = payload && typeof payload === 'object' ? identityOf(payload.identity) : null
+    if (!hash || !prevIdent || identityKeyOf(prevIdent) !== key) return ''
+    return hash
+  } catch {
+    // keeper.lastDonePayload 自身已记 fail-open 日志；这里只是"没有历史指纹"，
+    // 多跑一次反思由出口去重兜住，不需要第二条重复日志。
+    return ''
+  }
+}
+
+/**
+ * 反思出口同文去重：把待写正文批量交给 backend 查「本分区 active 记忆 + 待审候选」是否同文。
+ *
+ * 为什么在 reflect 出口而不是 writer/decide：判重/准入是封板面（不碰）；而候选层与 active 层
+ * 是分开的，decide 只比 active nodes，同文候选会反复堆积——这里只补"候选落库前"这一道只读判据。
+ * 远端 http backend 没有本地判重查询：缺能力时放行并留一次可见日志（fail-open 不等于静默）。
+ *
+ * @param {{ backend:any, texts:string[], identity:object, log:Function }} args
+ * @returns {Promise<boolean[]>} 与 texts 等长的命中标志；缺能力/查询失败一律 false（放行）
+ */
+async function duplicateFlagsOf({ backend, texts, identity, log = () => {} }) {
+  const flags = texts.map(() => false)
+  if (texts.length === 0) return flags
+  if (!backend || typeof backend.existingTextFlags !== 'function') {
+    log('[whale-memory] reflect dedupe unavailable: backend has no existingTextFlags (writing without outbound dedupe)')
+    return flags
+  }
+  try {
+    const got = await backend.existingTextFlags(texts, { identity })
+    if (!Array.isArray(got)) {
+      log('[whale-memory] reflect dedupe ignored: existingTextFlags returned non-array')
+      return flags
+    }
+    for (let i = 0; i < flags.length; i += 1) flags[i] = got[i] === true
+    return flags
+  } catch (err) {
+    // 查询失败不得让反思整批失败：放行并留证据（铁律 22：fail-open 必须可判）。
+    log(`[whale-memory] reflect dedupe fail-open: ${err?.message || err}`)
+    return flags
+  }
 }
 
 /**
@@ -112,6 +194,8 @@ export async function runReflect({ backend, llm, selection, config, identity = n
     }
     const items = await backend.listEpisodic(20, { identity: ident })
     if (!items || items.length === 0) return { ok: true, added: 0, review: 0, rejected: 0, duplicate: 0, failed: 0, material: 0, items: 0, reason: 'no_material' }
+    // 素材指纹随结果返回：供调度层更新「上次整理到哪」的跨重启判据（不是第二套去重）。
+    const material = materialFingerprintOf(items)
     const maxItems = num(config?.reflect?.maxItems, 8)
     const prompt = buildReflectPrompt(items, { maxItems })
     const out = await collectLlmText(llm, selection, prompt, config?.reflect?.model || '')
@@ -131,8 +215,22 @@ export async function runReflect({ backend, llm, selection, config, identity = n
     const ingestPolicy = ingestPolicyOf(config?.wrap?.ingest, { confidence: 1 })
     const counts = { added: 0, review: 0, rejected: 0, duplicate: 0, failed: 0 }
     let lastFailure = ''
+    // 候选落库前同文去重：既有 active 记忆 + 待审候选同文直接跳过（同批重复也算）。
+    // 只补「候选层」这道口子，不碰 writer/decide 的判重/准入面。
+    const textsToCheck = parsed.map((item) => String(item?.text ?? ''))
+    const dupeFlags = await duplicateFlagsOf({ backend, texts: textsToCheck, identity: ident, log })
+    const seenHashes = new Set()
+    let duplicateExisting = 0
     try {
-      for (const item of parsed) {
+      for (let i = 0; i < parsed.length; i += 1) {
+        const item = parsed[i]
+        const text = textsToCheck[i]
+        const hash = contentHash(text)
+        if (dupeFlags[i] === true || seenHashes.has(hash)) {
+          duplicateExisting += 1
+          continue
+        }
+        seenHashes.add(hash)
         const r = await backend.write({
           text: item.text, level: 'important', memory_type: item.type, source: 'self',
           tags: ['reflect'], origin: 'reflect', identity: ident,
@@ -146,13 +244,15 @@ export async function runReflect({ backend, llm, selection, config, identity = n
       counts.failed += 1
       lastFailure = String(err?.message || err)
     }
+    counts.duplicate += duplicateExisting
     // 日志只计数，不打印任何记忆正文（架构书 §6）。
+    if (duplicateExisting > 0) log(`[whale-memory] reflect duplicate_existing n=${duplicateExisting} (skipped before write)`)
     log(`[whale-memory] reflect done material=${items.length} items=${parsed.length} added=${counts.added} review=${counts.review} rejected=${counts.rejected} duplicate=${counts.duplicate} failed=${counts.failed}`)
     // 基础设施失败不得冒充成功（铁律 22）：返回 ok:false，keeper 记 failed/退避，路由可见 error。
     if (counts.failed > 0) {
-      return { ok: false, reason: 'write_failed', error: lastFailure, material: items.length, items: parsed.length, ...counts }
+      return { ok: false, reason: 'write_failed', error: lastFailure, material: items.length, items: parsed.length, materialHash: material.hash, ...counts }
     }
-    return { ok: true, material: items.length, items: parsed.length, ...counts }
+    return { ok: true, material: items.length, items: parsed.length, materialHash: material.hash, ...counts }
   } catch (err) {
     log(`[whale-memory] reflect fail-open: ${err?.message || err}`)
     return { ok: false, reason: 'reflect_error' }
@@ -173,8 +273,11 @@ export async function runReflect({ backend, llm, selection, config, identity = n
  *   getSessionIdentity?: () => ({ identity: object, sessionId?: string } | null),
  *   log?:Function, keeper?:any, now?:() => number,
  * }} deps
+ * `scheduleAuto` 是 async：素材指纹闸要先读 episodic，同步签名做不到"未变素材不入队"。
+ * 调用方（turn 触发/空闲 tick）不得在 pre-step 里 await 它，否则会把对话主链路拖慢。
+ *
  * @returns {{ tick:() => Promise<any>, trigger:(opts?:object) => Promise<any>,
- *   scheduleAuto:(opts:{identity:object, sessionId?:string, reason?:string}) => object,
+ *   scheduleAuto:(opts:{identity:object, sessionId?:string, reason?:string}) => Promise<object>,
  *   dispose:() => void }}
  */
 export function installReflectScheduler(ctx, {
@@ -191,6 +294,8 @@ export function installReflectScheduler(ctx, {
   const warnedWindows = new Set()
   /** 空闲无会话身份只记一次：tick 每 60s 一次，逐次打印会刷屏；身份恢复后重新武装。 */
   let idleSkipLogged = false
+  /** 上一次**成功**整理到的素材指纹（身份三元组 → hash）；跨重启由 keeper 终态 payload 兜底。 */
+  const lastMaterial = new Map()
 
   /** 当前执行身份只在 payload 里，不再现取 Config（S4 四点之一）。失败一律收敛为可见结果，不抛出。 */
   const run = async (payload = {}) => {
@@ -200,10 +305,16 @@ export function installReflectScheduler(ctx, {
       return { ok: false, reason: 'identity_required' }
     }
     try {
-      return await runReflect({
+      const out = await runReflect({
         backend, llm: getLlm?.(), selection: getSelection?.(), config,
         identity: ident, sessionId: String(payload?.sessionId || ''), log,
       })
+      // 成功整理后记住「读到的是哪批素材」：下次自动触发先比指纹，素材没变就不再烧模型。
+      // 用 runReflect 实读的哈希（而不是入队时的快照）：入队后又有新 episode 时，
+      // 这次已经整理到新素材，不能让下一次再做一遍。
+      const stamp = String(out?.materialHash || payload?.materialHash || '')
+      if (out?.ok === true && stamp) lastMaterial.set(identityKeyOf(ident), stamp)
+      return out
     } catch (err) {
       log(`[whale-memory] reflect run fail-open: ${err?.message || err}`)
       return { ok: false, reason: 'reflect_error' }
@@ -280,11 +391,12 @@ export function installReflectScheduler(ctx, {
   }
 
   /**
-   * 单一自动闸：enabled → 队列空 → 日限 → 峰时；通过后入队（带身份 payload）或直跑。
+   * 单一自动闸：enabled → 队列空 → 日限 → 峰时 → 素材指纹（未变/无素材不真跑）；
+   * 通过后入队（带身份 + materialHash payload）或直跑。
    * @param {{ identity: object, sessionId?: string, reason?: string }} opts
-   * @returns {{ ok: boolean, reason?: string, scheduled?: boolean, ran?: boolean, jobId?: number }}
+   * @returns {Promise<{ ok: boolean, reason?: string, scheduled?: boolean, ran?: boolean, jobId?: number, material?: number }>}
    */
-  const scheduleAuto = ({ identity, sessionId = '', reason = 'auto' } = {}) => {
+  const scheduleAuto = async ({ identity, sessionId = '', reason = 'auto' } = {}) => {
     const ident = identityOf(identity)
     if (!ident) return { ok: false, reason: 'identity_required' }
     if (!bool(config?.reflect?.enabled, false)) return { ok: false, reason: 'disabled' }
@@ -299,7 +411,37 @@ export function installReflectScheduler(ctx, {
     }
     if (inSuppressWindow(compiled.windows, new Date(clock()))) return { ok: false, reason: 'suppress_window' }
 
-    const payload = { identity: ident, sessionId: String(sessionId || ''), reason: String(reason || 'auto') }
+    // 素材指纹闸（§2.3）：只有「存在还没整理过的 episodic」才真跑。手动 trigger 不走这里（显式动作）。
+    // 判据读 20 条最近 episodic；读不到/后端不支持时 fail-open 放行（随后由出口去重兜住重复候选）。
+    let material = null
+    try {
+      material = materialFingerprintOf(await backend.listEpisodic(20, { identity: ident }))
+    } catch (err) {
+      log(`[whale-memory] reflect material check fail-open: ${err?.message || err}`)
+    }
+    if (material) {
+      if (material.count === 0) {
+        log(`[whale-memory] reflect skip reason=no_material source=${String(reason || 'auto')}`)
+        return { ok: false, reason: 'no_material' }
+      }
+      const previous = previousMaterialHash({ keeper, lastMaterial, ident })
+      if (previous && previous === material.hash) {
+        log(`[whale-memory] reflect skip reason=material_unchanged material=${material.count} source=${String(reason || 'auto')}`)
+        return { ok: false, reason: 'material_unchanged', material: material.count }
+      }
+    }
+
+    // 素材查询是 await：两个会话的 turn 触发可能同时跨过上面的队列/日限检查。
+    // 入队前必须重查一次（这里到 enqueue 之间没有 await，判据才是原子的），否则会并发入队两份。
+    if (queueBusy()) return { ok: false, reason: 'queued' }
+    const maxRunsNow = num(config?.reflect?.maxRunsPerDay, 24)
+    if (countAutoRunsToday(localDayStart(new Date(clock()))) >= maxRunsNow) return { ok: false, reason: 'daily_limit' }
+
+    const payload = {
+      identity: ident, sessionId: String(sessionId || ''), reason: String(reason || 'auto'),
+      // 终态 payload 白名单已保留 materialHash：跨重启仍能判断「这批素材整理过没有」。
+      ...(material ? { materialHash: material.hash } : {}),
+    }
     const tag = String(reason || 'auto')
     if (keeper && typeof keeper.enqueue === 'function') {
       try {
@@ -345,7 +487,7 @@ export function installReflectScheduler(ctx, {
         return { skipped: 'identity_required' }
       }
       idleSkipLogged = false
-      return scheduleAuto({ identity: ident, sessionId: got?.sessionId || '', reason: 'idle' })
+      return await scheduleAuto({ identity: ident, sessionId: got?.sessionId || '', reason: 'idle' })
     } catch (err) {
       log(`[whale-memory] reflect scheduler fail-open: ${err?.message || err}`)
       return { skipped: 'error' }
@@ -364,18 +506,36 @@ export function installReflectScheduler(ctx, {
     const ident = identityOf(identity)
     if (!ident) return { ok: false, reason: 'identity_required' }
     if (queueBusy()) return { ok: false, reason: 'busy' }
-    const payload = { identity: ident, sessionId: String(sessionId || ''), reason }
+    // 手动是显式动作：不做素材闸（素材没变也照跑），但仍然记下这次的素材指纹，
+    // 让之后的自动触发直接跳过同一批素材（不必等自动再跑一次才学会"已整理"）。
+    let materialHash = ''
+    try {
+      materialHash = materialFingerprintOf(await backend.listEpisodic(20, { identity: ident })).hash
+    } catch (err) {
+      log(`[whale-memory] reflect manual material snapshot fail-open: ${err?.message || err}`)
+    }
+    // 与自动闸同一竞态：await 期间可能已有 reflect 入队，入队/直跑前重查一次。
+    if (queueBusy()) return { ok: false, reason: 'busy' }
+    const payload = {
+      identity: ident, sessionId: String(sessionId || ''), reason,
+      ...(materialHash ? { materialHash } : {}),
+    }
     lastActivity = clock()
     if (keeper && typeof keeper.runNow === 'function') {
       const got = await keeper.runNow('reflect', payload)
       if (got?.skipped === 'busy') return { ok: false, reason: 'busy' }
       if (got?.deferred) return { ok: false, reason: 'deferred', deferred: got.deferred }
       if (got?.state === 'failed') return { ok: false, reason: 'reflect_error', error: got.last_error || '' }
-      return got?.result && typeof got.result === 'object' ? got.result : { ok: got?.state === 'done' }
+      const result = got?.result && typeof got.result === 'object' ? got.result : { ok: got?.state === 'done' }
+      if (result?.ok === true && materialHash) lastMaterial.set(identityKeyOf(ident), materialHash)
+      return result
     }
     if (running) return { ok: false, reason: 'busy' }
     running = true
-    try { return await run(payload) } finally { running = false }
+    try {
+      const result = await run(payload)
+      return result
+    } finally { running = false }
   }
 
   return { tick, trigger, scheduleAuto, dispose }

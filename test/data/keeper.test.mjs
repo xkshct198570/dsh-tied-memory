@@ -690,3 +690,22 @@ test('巩固去重不归档规则镜像：用户同文事实不得被 mirror 挤
   assert.equal(f.db.prepare('SELECT status FROM nodes WHERE id=?').get(user).status, 'active')
   assert.equal(f.db.prepare('SELECT status FROM nodes WHERE id=?').get(mirror).status, 'active')
 })
+
+test('lastDonePayload：只取最近一次 done 的该 kind，终态 payload 保留 materialHash（跨重启素材判据）', async () => {
+  const f = fresh()
+  try {
+    f.keeper.register('reflect', async () => ({ ok: true, materialHash: 'old' }))
+    f.keeper.enqueue('reflect', { identity: { userId: 'u1', roleId: '', workspace: '/ws' }, materialHash: 'h-old', reason: 'turn_steps' })
+    await f.keeper.tick()
+    const first = f.keeper.lastDonePayload('reflect')
+    assert.equal(first.materialHash, 'h-old')
+    assert.equal(first.reason, 'turn_steps')
+    assert.equal(first.identity.workspace, '/ws')
+
+    f.keeper.enqueue('reflect', { identity: { userId: 'u1', roleId: '', workspace: '/ws' }, materialHash: 'h-new', reason: 'idle' })
+    await f.keeper.tick()
+    const second = f.keeper.lastDonePayload('reflect')
+    assert.equal(second.materialHash, 'h-new', '必须取最近一次 done（不是第一次）')
+    assert.equal(f.keeper.lastDonePayload('write'), null, '别的 kind / 无记录返回 null')
+  } finally { f.close() }
+})

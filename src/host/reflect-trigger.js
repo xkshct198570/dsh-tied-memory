@@ -24,7 +24,7 @@ const EXCLUDED_TOOLS = new Set(['run_code', 'subagent', 'subagent_fork'])
  *
  * @param {{
  *   ctx:any, getIdentityCfg:Function, getIdentityHint:Function, getHostUserId:Function,
- *   getHostIdentityState?:Function, reflect:{ scheduleAuto:(opts:object)=>object },
+ *   getHostIdentityState?:Function, reflect:{ scheduleAuto:(opts:object)=>Promise<object> },
  *   log?:(line:string)=>void, maxSessions?:number,
  * }} deps
  * @returns {{ dispose: () => void, size: () => number }}
@@ -46,8 +46,11 @@ export function installReflectTrigger({
    * 评估一个 turn（触发后锁存）：distinct step 数 ≥7 且身份可判定才交给单一自动闸。
    * 不足 7 **不锁存**：turn-stopping 可被 steer 后续同一 turn 继续（rc.5 serial 语义），
    * 若过早锁存，6 步时停止一次后同 turn 再走 4 步也会被吞掉。锁存只发生在"达到阈值并尝试派发"后。
+   *
+   * 自动闸本身 async（素材指纹闸要先读 episodic）；锁存在 await 之前同步落定，
+   * 保证同一 turn 不会被并发评估两次。调用方不 await（pre-step 主链路不得被反思拖慢）。
    */
-  const evaluate = (sid, state, turn, header) => {
+  const evaluate = async (sid, state, turn, header) => {
     if (!state || !Number.isFinite(turn) || state.lastEvaluated === turn) return
     const steps = state.steps.size
     if (steps < MIN_TOOL_STEPS) return
@@ -59,13 +62,20 @@ export function installReflectTrigger({
     }
     let out
     try {
-      out = reflect.scheduleAuto({ identity: ident.identity, sessionId: sid, reason: 'turn_steps' })
+      out = await reflect.scheduleAuto({ identity: ident.identity, sessionId: sid, reason: 'turn_steps' })
     } catch (err) {
       log(`[whale-memory] reflect trigger fail-open: ${err?.message || err}`)
       return
     }
     const verdict = out?.ok ? (out.scheduled ? 'scheduled' : 'ran') : String(out?.reason || 'skipped')
     log(`[whale-memory] reflect trigger turn=${turn} steps=${steps} result=${verdict}`)
+  }
+
+  /** 触发评估的 fire-and-forget 包装：异常必须收敛成日志，不能让未处理 rejection 打崩宿主。 */
+  const startEvaluate = (sid, state, turn, header) => {
+    void evaluate(sid, state, turn, header).catch((err) => {
+      log(`[whale-memory] reflect trigger evaluate fail-open: ${err?.message || err}`)
+    })
   }
 
   /** pre-step：维护当前 (turn,step)；turn 变化先评估上一 turn（含 abort/error 的补评估）。 */
@@ -90,7 +100,7 @@ export function installReflectTrigger({
       return
     }
     if (turn !== state.turn) {
-      evaluate(sid, state, state.turn, state.header)
+      startEvaluate(sid, state, state.turn, state.header)
       state.turn = turn
       state.steps.clear()
     }
@@ -121,7 +131,7 @@ export function installReflectTrigger({
     const state = states.get(sid)
     if (!state) return
     const turn = Number(payload?.turn)
-    evaluate(sid, state, Number.isFinite(turn) ? turn : state.turn, session?.header || state.header)
+    startEvaluate(sid, state, Number.isFinite(turn) ? turn : state.turn, session?.header || state.header)
   }
 
   const safe = (fn, label) => (arg) => {

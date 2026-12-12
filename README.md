@@ -95,7 +95,8 @@ Rules group (9 visible in the panel, 3 config-only):
 | `rules.mirrorAuto` | `true` | Automatic DB mirror |
 | `rules.askCooldownDays` | `30` | Rejection cooldown |
 | `rules.renderAgents` | `true` | Re-render the AGENTS block (config-only) |
-| `rules.injectChars` | `600` | Per-turn scoped-rule budget (config-only; 0 = off) |
+| `rules.injectChars` | `600` | Per-turn scoped-rule budget (Settings → Rules; 0 = off) |
+| `rules.summaryBudgetChars` | `6000` | AGENTS digest budget in code points (Settings → Rules; the digest is re-rendered on save) |
 | `rules.createAgentsIfMissing` | `true` | Create a minimal AGENTS block on a clean install (config-only) |
 
 Session wrap group:

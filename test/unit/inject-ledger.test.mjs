@@ -92,6 +92,20 @@ test('有界槽：最老一步被淘汰（A 会话只一步，随后 64 步撑�
   assert.equal(lastInjection({ sessionId: 'fresh' }).step, 64)
 })
 
+test('有界槽按最近写入淘汰：同一步后续记录刷新位置，不先淘汰正在更新的步', () => {
+  const live = { sessionId: 'live', turn: 1, step: 1 }
+  recordRulesInjection(live, { chars: 5, mode: 'scope' })
+  for (let i = 0; i < 63; i += 1) {
+    recordRecallInjection({ sessionId: 'fresh', turn: 1, step: i + 1 }, { chars: 2, hits: 0 })
+  }
+  // hook 建槽后 profile 再补记同一步：A 必须挪到队尾（最近写入）。
+  recordProfileInjection(live, 7)
+  recordRecallInjection({ sessionId: 'overflow', turn: 1, step: 1 }, { chars: 2, hits: 0 })
+  const kept = lastInjection({ sessionId: 'live' })
+  assert.ok(kept, '正在更新的步不得先被淘汰')
+  assert.equal(kept.profileChars, 7)
+})
+
 test('未知/空引用落匿名槽；reset 清空', () => {
   recordRulesInjection(null, { chars: 3, mode: 'none' })
   const anon = lastInjection()

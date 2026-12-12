@@ -31,6 +31,9 @@ async function preStep(ctx, sid, turn, step, header) {
   assert.equal(ret, decision, 'pre-step 必须返回 next() 的 decision')
 }
 
+/** 等一个宏任务：evaluate 里的 scheduleAuto 结果是 await 的，日志在下一个微/宏任务才写。 */
+const flush = () => new Promise((resolve) => setImmediate(resolve))
+
 const toolResult = (ctx, { name = 'bash', sid = 's1', header, parent = null } = {}) => {
   ctx.handlers.get('tools/result')({ name, parent, agent: { session: sessionOf(sid, header) } }, { value: {} })
 }
@@ -51,13 +54,14 @@ test('7 个有工具活动的 distinct step → turn 结束触发一次；6 步�
   try {
     await turnWithTools(ctx, { turn: 1, steps: MIN_TOOL_STEPS })
     ctx.handlers.get('agent/turn-stopping')({ agent: { session: sessionOf('s1') }, turn: 1 })
+    await flush()
     assert.equal(calls.length, 1)
     assert.deepEqual(calls[0], {
       identity: { userId: 'host-u', roleId: '', workspace: '/work/ws' },
       sessionId: 's1',
       reason: 'turn_steps',
     })
-    assert.ok(logs.some((line) => /reflect trigger turn=1 steps=7 result=scheduled/.test(line)))
+    assert.ok(logs.some((line) => /reflect trigger turn=1 steps=7 result=scheduled/.test(line)), '结果日志必须可见')
 
     // 下一 turn 只有 6 步：不触发，也不重复评估上一 turn。
     await turnWithTools(ctx, { turn: 2, steps: 6 })
@@ -171,6 +175,7 @@ test('身份不可判定：不触发，但留可见日志（不静默）', async
   try {
     await turnWithTools(ctx, { turn: 1, steps: 7 })
     ctx.handlers.get('agent/turn-stopping')({ agent: { session: sessionOf('s1') }, turn: 1 })
+    await flush()
     assert.equal(calls.length, 0)
     assert.ok(logs.some((line) => /reflect trigger turn=1 steps=7 skip=identity_required/.test(line)))
   } finally { trig.dispose() }

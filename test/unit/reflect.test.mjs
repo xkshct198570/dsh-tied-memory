@@ -195,7 +195,7 @@ const baseConfig = (over = {}) => ({
   ...over,
 })
 
-test('scheduleAuto：单一自动闸（enabled/队列/日限/峰时），payload 带身份与 sessionId', () => {
+test('scheduleAuto：单一自动闸（enabled/队列/日限/峰时），payload 带身份与 sessionId', async () => {
   const { ctx } = fakeCtx()
   const keeper = fakeKeeper()
   const logs = []
@@ -204,7 +204,7 @@ test('scheduleAuto：单一自动闸（enabled/队列/日限/峰时），payload
     log: (line) => logs.push(line),
   })
   try {
-    const out = sched.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
+    const out = await sched.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
     assert.equal(out.ok, true)
     assert.equal(out.scheduled, true)
     assert.deepEqual(keeper.enqueued[0], { kind: 'reflect', payload: { identity, sessionId: 's1', reason: 'turn_steps' } })
@@ -213,7 +213,7 @@ test('scheduleAuto：单一自动闸（enabled/队列/日限/峰时），payload
     // 队列已有 → queued（精确 countActive，不依赖 200 行快照）。
     keeper.countActive = () => 1
     keeper.status = () => ({ running: 0, queued: 0, failed: 0, jobs: [] })
-    assert.deepEqual(sched.scheduleAuto({ identity }), { ok: false, reason: 'queued' })
+    assert.deepEqual(await sched.scheduleAuto({ identity }), { ok: false, reason: 'queued' })
     keeper.countActive = () => 0
 
     // 日限（本地自然日）：maxRuns=1，第一次已计入。
@@ -223,18 +223,18 @@ test('scheduleAuto：单一自动闸（enabled/队列/日限/峰时），payload
       getLlm: () => undefined, getSelection: () => undefined, keeper: fakeKeeper(), log: () => {},
     })
     try {
-      assert.equal(limited.scheduleAuto({ identity }).ok, true)
-      assert.deepEqual(limited.scheduleAuto({ identity }), { ok: false, reason: 'daily_limit' })
+      assert.equal((await limited.scheduleAuto({ identity })).ok, true)
+      assert.deepEqual(await limited.scheduleAuto({ identity }), { ok: false, reason: 'daily_limit' })
     } finally { limited.dispose() }
 
     // disabled。
     const off = installReflectScheduler(ctx, {
       backend: {}, config: baseConfig({ reflect: { enabled: false } }), getLlm: () => undefined, getSelection: () => undefined, keeper: fakeKeeper(), log: () => {},
     })
-    try { assert.deepEqual(off.scheduleAuto({ identity }), { ok: false, reason: 'disabled' }) } finally { off.dispose() }
+    try { assert.deepEqual(await off.scheduleAuto({ identity }), { ok: false, reason: 'disabled' }) } finally { off.dispose() }
 
     // 身份缺失。
-    assert.deepEqual(sched.scheduleAuto({ identity: { userId: 'u1', workspace: '' } }), { ok: false, reason: 'identity_required' })
+    assert.deepEqual(await sched.scheduleAuto({ identity: { userId: 'u1', workspace: '' } }), { ok: false, reason: 'identity_required' })
   } finally { sched.dispose() }
 })
 
@@ -249,11 +249,11 @@ test('scheduleAuto 峰时：窗口内跳过自动；手动 trigger 绕过窗口/
     getLlm: () => undefined, getSelection: () => undefined, keeper, log: (line) => logs.push(line), now: at,
   })
   try {
-    assert.deepEqual(sched.scheduleAuto({ identity }), { ok: false, reason: 'suppress_window' })
+    assert.deepEqual(await sched.scheduleAuto({ identity }), { ok: false, reason: 'suppress_window' })
     assert.equal(keeper.enqueued.length, 0)
     assert.ok(logs.some((line) => line.includes('suppressWindows ignored invalid entry="bad-value"')))
     // 坏值只记一次。
-    sched.scheduleAuto({ identity })
+    await sched.scheduleAuto({ identity })
     assert.equal(logs.filter((line) => line.includes('invalid entry="bad-value"')).length, 1)
 
     // 手动：显式动作，窗口内照跑；payload 带身份。
@@ -271,13 +271,13 @@ test('scheduleAuto 峰时：窗口内跳过自动；手动 trigger 绕过窗口/
     backend: {}, config: baseConfig({ maintenance: { suppressWindows: ['23:00-07:00'] } }),
     getLlm: () => undefined, getSelection: () => undefined, keeper: fakeKeeper(), log: () => {}, now: at,
   })
-  try { assert.equal(cross.scheduleAuto({ identity }).reason, 'suppress_window') } finally { cross.dispose() }
+  try { assert.equal((await cross.scheduleAuto({ identity })).reason, 'suppress_window') } finally { cross.dispose() }
   const noon = installReflectScheduler(ctx, {
     backend: {}, config: baseConfig({ maintenance: { suppressWindows: ['23:00-07:00'] } }),
     getLlm: () => undefined, getSelection: () => undefined, keeper: fakeKeeper(), log: () => {},
     now: () => new Date(2026, 10, 27, 12, 0, 0).getTime(),
   })
-  try { assert.equal(noon.scheduleAuto({ identity }).ok, true) } finally { noon.dispose() }
+  try { assert.equal((await noon.scheduleAuto({ identity })).ok, true) } finally { noon.dispose() }
 })
 
 test('空闲 tick：只用最近会话身份；没有会话身份就跳过（绝不写共享分区）', async () => {
@@ -321,10 +321,10 @@ test('无 keeper 直跑：getLlm 同步抛错不会让 running 永久卡死', as
     getSelection: () => undefined, log: (line) => logs.push(line),
   })
   try {
-    assert.equal(sched.scheduleAuto({ identity }).ok, true)
+    assert.equal((await sched.scheduleAuto({ identity })).ok, true)
     await new Promise((resolve) => setImmediate(resolve))
     assert.ok(logs.some((line) => line.includes('reflect run fail-open')))
-    assert.equal(sched.scheduleAuto({ identity }).ok, true, 'running 必须释放，不能永久 queued')
+    assert.equal((await sched.scheduleAuto({ identity })).ok, true, 'running 必须释放，不能永久 queued')
   } finally { sched.dispose() }
 })
 
@@ -377,5 +377,139 @@ test('调度器 pre-step 监听必须返回 next() 的 decision（防 decision.k
     const ret = await handlers.get('agent/pre-step')({ agent: { session: { id: 's' } } }, async () => decision)
     assert.equal(ret, decision)
     assert.equal(ret.kind, 'enter')
+  } finally { sched.dispose() }
+})
+
+test('素材指纹闸：未变素材不入队；有新素材才再跑；无素材跳过；手动绕过', async () => {
+  const { ctx } = fakeCtx()
+  const keeper = fakeKeeper()
+  let lastDone = null
+  keeper.lastDonePayload = () => lastDone
+  const items = [{ id: 'e1', created_at: 100 }, { id: 'e2', created_at: 200 }]
+  const backend = { async listEpisodic() { return items.slice() } }
+  const logs = []
+  const sched = installReflectScheduler(ctx, {
+    backend, config: baseConfig(), getLlm: () => undefined, getSelection: () => undefined, keeper,
+    log: (line) => logs.push(line),
+  })
+  try {
+    const first = await sched.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
+    assert.equal(first.ok, true)
+    assert.equal(first.scheduled, true)
+    const hash = keeper.enqueued.at(-1).payload.materialHash
+    assert.ok(hash, '入队 payload 必须带素材指纹')
+    lastDone = { identity, materialHash: hash }
+    keeper.countActive = () => 0 // 模拟第一份 job 已执行完：队列空，素材闸才轮到说话
+
+    const second = await sched.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
+    assert.deepEqual(second, { ok: false, reason: 'material_unchanged', material: 2 })
+    assert.equal(keeper.enqueued.length, 1, '素材未变不得再入队（不烧模型）')
+    assert.ok(logs.some((line) => /reflect skip reason=material_unchanged material=2/.test(line)))
+
+    items.push({ id: 'e3', created_at: 300 })
+    const third = await sched.scheduleAuto({ identity, sessionId: 's1', reason: 'idle' })
+    assert.equal(third.ok, true, '出现新 episodic 必须照常整理')
+    assert.equal(keeper.enqueued.length, 2)
+
+    // 手动：素材未变也照跑，且把当前指纹带给 keeper（下次自动才会跳过）。
+    lastDone = { identity, materialHash: keeper.enqueued.at(-1).payload.materialHash }
+    const manual = await sched.trigger({ identity, sessionId: 's1', reason: 'manual' })
+    assert.equal(manual.ok, true)
+    assert.ok(keeper.enqueued.at(-1).payload.materialHash, '手动也要记录素材指纹')
+
+    // 空素材：不产生空 job。
+    const emptyBackend = { async listEpisodic() { return [] } }
+    const emptySched = installReflectScheduler(ctx, {
+      backend: emptyBackend, config: baseConfig(), getLlm: () => undefined, getSelection: () => undefined,
+      keeper: fakeKeeper(), log: () => {},
+    })
+    try {
+      assert.deepEqual(await emptySched.scheduleAuto({ identity }), { ok: false, reason: 'no_material' })
+    } finally { emptySched.dispose() }
+
+    // 素材查询失败：fail-open 放行（不能因为读不到素材就永久不整理）。
+    const broken = { async listEpisodic() { throw new Error('db_busy') } }
+    const brokenSched = installReflectScheduler(ctx, {
+      backend: broken, config: baseConfig(), getLlm: () => undefined, getSelection: () => undefined,
+      keeper: fakeKeeper(), log: () => {},
+    })
+    try {
+      assert.equal((await brokenSched.scheduleAuto({ identity })).ok, true)
+    } finally { brokenSched.dispose() }
+  } finally { sched.dispose() }
+})
+
+test('候选同文去重：既有记忆/待审候选/同批重复都不写，计数与日志可见', async () => {
+  const writes = []
+  const backend = {
+    async listEpisodic() { return [{ id: 'e1', created_at: 1 }] },
+    async existingTextFlags(texts) {
+      return texts.map((text) => text.includes('已存在'))
+    },
+    async write(q) { writes.push(q); return { ok: true, action: 'ADD' } },
+  }
+  const llm = { async *stream() {
+    yield { type: 'text-delta', text: JSON.stringify([
+      { text: '已存在的长期偏好', type: 'semantic' },
+      { text: '全新的教训', type: 'procedural' },
+      { text: '全新的教训', type: 'procedural' },
+    ]) }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  } }
+  const logs = []
+  const r = await runReflect({
+    backend, llm, selection: { provider: 'p', model: 'm' }, identity, config: { reflect: { maxItems: 8 } },
+    log: (line) => logs.push(line),
+  })
+  assert.equal(r.ok, true)
+  assert.equal(writes.length, 1, '只允许写入真正的新事实')
+  assert.equal(r.duplicate, 2, '同文与同批重复都计 duplicate')
+  assert.equal(r.added, 1)
+  assert.ok(logs.some((line) => /reflect duplicate_existing n=2/.test(line)))
+})
+
+test('候选去重缺能力：放行写入并留一次可见日志（fail-open 不静默）', async () => {
+  const writes = []
+  const backend = {
+    async listEpisodic() { return [{ id: 'e1', created_at: 1 }] },
+    async write(q) { writes.push(q); return { ok: true, action: 'ADD' } },
+  }
+  const llm = { async *stream() {
+    yield { type: 'text-delta', text: '[{"text":"一条事实","type":"semantic"}]' }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  } }
+  const logs = []
+  const r = await runReflect({
+    backend, llm, selection: { provider: 'p', model: 'm' }, identity, config: { reflect: {} },
+    log: (line) => logs.push(line),
+  })
+  assert.equal(r.ok, true)
+  assert.equal(writes.length, 1)
+  assert.ok(logs.some((line) => line.includes('reflect dedupe unavailable')))
+})
+
+test('并发自动触发：素材查询 await 后重查队列，只入队一份（不并发烧模型）', async () => {
+  const { ctx } = fakeCtx()
+  const keeper = fakeKeeper()
+  keeper.countActive = () => keeper.enqueued.length
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const backend = {
+    async listEpisodic() {
+      await gate
+      return [{ id: 'e1', created_at: 100 }]
+    },
+  }
+  const sched = installReflectScheduler(ctx, {
+    backend, config: baseConfig(), getLlm: () => undefined, getSelection: () => undefined, keeper, log: () => {},
+  })
+  try {
+    const first = sched.scheduleAuto({ identity, sessionId: 's1', reason: 'turn_steps' })
+    const second = sched.scheduleAuto({ identity, sessionId: 's2', reason: 'idle' })
+    release()
+    const [a, b] = await Promise.all([first, second])
+    assert.equal([a, b].filter((out) => out.ok === true).length, 1, '只能有一份入队')
+    assert.deepEqual([a, b].filter((out) => out.ok === false).map((out) => out.reason), ['queued'])
+    assert.equal(keeper.enqueued.length, 1)
   } finally { sched.dispose() }
 })

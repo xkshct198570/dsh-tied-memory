@@ -495,6 +495,8 @@ export class HybridBackend {
   drainWrites() { return this.local.drainWrites() }
   reviewWrite(id, decision, reason, opts) { return this.local.reviewWrite(id, decision, reason, opts) }
   listEpisodic(limit, opts) { return this.local.listEpisodic(limit, opts) }
+  // 反思出口同文去重读本地真源（active nodes + 待审候选都在本地库；远端副本不是判据来源）。
+  existingTextFlags(texts, opts) { return this.local.existingTextFlags(texts, opts) }
   nodes(q) { return this.local.nodes(q) }
   getNode(id, opts) { return this.local.getNode(id, opts) }
   updateNode(id, patch, opts) { return this.local.updateNode(id, patch, opts) }

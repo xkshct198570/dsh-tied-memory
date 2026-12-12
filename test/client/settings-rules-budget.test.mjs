@@ -61,3 +61,13 @@ test('P2：摘要预算越界（199）→ 不提交，错误挂到字段', async
   const card = findNode(after, (n) => n.props && n.props['data-wm-field'] === 'wm-rules-summaryBudgetChars')
   assert.ok(card && treeText(card).includes('settings.fieldRange'), '错误文案未挂到摘要预算字段卡')
 })
+
+test('P2：改摘要预算（合法值）→ 只提交该叶子，保存后回读生效', async () => {
+  const { tree, rerender, calls } = await mountSettings({ calls: [] })
+  fieldOf(tree, 'wm-rules-summaryBudgetChars').props.onChange({ target: { value: 5000 } })
+  const dirty = await rerender({})
+  await buttonOf(dirty, 'settings.save').props.onClick()
+  const posts = calls.filter((call) => call.method === 'POST' && call.path.endsWith('/config'))
+  assert.equal(posts.length, 1)
+  assert.deepEqual(JSON.parse(posts[0].body), { config: { rules: { summaryBudgetChars: 5000 } } })
+})

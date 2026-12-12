@@ -1,0 +1,155 @@
+{
+  "shots": [
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-01-overview.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-02-memory.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-03-rules.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-04-recall.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-05-writes.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-06-settings.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-07-settings-budget-saved.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-08-settings-budget-invalid.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-09-recall-narrow-375.png",
+    "/home/hy/dsh-whale-memory/docs/images/0.10.7-audit-20261213/audit-10-settings-narrow-375.png"
+  ],
+  "tabs": {
+    "Overview": {
+      "textLen": 2840,
+      "docScrollW": 1440,
+      "innerW": 1440,
+      "panelScrollH": 1666,
+      "panelClientH": 900
+    },
+    "Memory": {
+      "textLen": 3222,
+      "docScrollW": 1440,
+      "innerW": 1440,
+      "panelScrollH": 1256,
+      "panelClientH": 900
+    },
+    "Rules": {
+      "textLen": 3147,
+      "docScrollW": 1440,
+      "innerW": 1440,
+      "panelScrollH": 1276,
+      "panelClientH": 900
+    },
+    "Recall": {
+      "textLen": 1577,
+      "docScrollW": 1440,
+      "innerW": 1440,
+      "panelScrollH": 900,
+      "panelClientH": 900
+    },
+    "Writes & edges": {
+      "textLen": 1875,
+      "docScrollW": 1440,
+      "innerW": 1440,
+      "panelScrollH": 1042,
+      "panelClientH": 900
+    },
+    "Settings": {
+      "textLen": 6000,
+      "docScrollW": 1440,
+      "innerW": 1440,
+      "panelScrollH": 3423,
+      "panelClientH": 900
+    },
+    "budgetFields": {
+      "inject": {
+        "value": "600",
+        "min": "0",
+        "max": "4000"
+      },
+      "summary": {
+        "value": "6000",
+        "min": "200",
+        "max": "20000"
+      },
+      "labelText": "Rule injection budget (chars)\nInstant\nCode-point cap for scoped rules injected each turn (global rules are not injected per turn); 0 = rule injection off. Independent from the recall budget."
+    },
+    "narrowRecall": {
+      "docScrollW": 375,
+      "innerW": 375,
+      "hasLedgerOrBudget": true,
+      "panelScrollW": 375
+    },
+    "narrowSettings": {
+      "docScrollW": 375,
+      "innerW": 375,
+      "hasInjectField": true,
+      "panelScrollW": 375
+    }
+  },
+  "saves": {
+    "legal": {
+      "apiInject": 800,
+      "tabAfterSave": "Settings",
+      "fieldValue": "800",
+      "statusLine": [
+        "Saved (12/13/26, 6:28:21 AM)"
+      ]
+    },
+    "invalid": {
+      "cardText": "Digest budget (chars) Instant Code-point cap for the resident AGENTS digest block: it lives in the prompt layer, not per-turn injection; lowering it only changes the digest (over-budget rules are skipped whole and reported as a warning). Allowed range 200–2000",
+      "bodyHasRange": true,
+      "apiSummary": 6000
+    }
+  },
+  "overflow": {
+    "Overview": false,
+    "Memory": false,
+    "Rules": false,
+    "Recall": false,
+    "Writes & edges": false,
+    "Settings": false
+  },
+  "api": {
+    "rulesBefore": {
+      "enabled": true,
+      "dir": "",
+      "requireGit": true,
+      "askMode": "panel+chat",
+      "llm": true,
+      "maxProposals": 20,
+      "guardStrict": true,
+      "mirrorAuto": true,
+      "askCooldownDays": 30,
+      "renderAgents": true,
+      "createAgentsIfMissing": true,
+      "injectChars": 600,
+      "summaryBudgetChars": 6000
+    },
+    "injectStatus": {
+      "ok": true,
+      "at": null,
+      "sessionId": "",
+      "turn": null,
+      "step": null,
+      "rulesChars": 0,
+      "recallChars": 0,
+      "profileChars": 0,
+      "noticeChars": 0,
+      "totalChars": 0,
+      "keys": [],
+      "skipped": [],
+      "mode": "",
+      "cached": false,
+      "hits": 0
+    },
+    "rulesAfterRestore": {
+      "enabled": true,
+      "dir": "",
+      "requireGit": true,
+      "askMode": "panel+chat",
+      "llm": true,
+      "maxProposals": 20,
+      "guardStrict": true,
+      "mirrorAuto": true,
+      "askCooldownDays": 30,
+      "renderAgents": true,
+      "createAgentsIfMissing": true,
+      "injectChars": 600,
+      "summaryBudgetChars": 6000
+    }
+  }
+}

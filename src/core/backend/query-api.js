@@ -14,6 +14,7 @@ import { embedHealth, prefetchQueryVector, vectorHealth } from '../embed.js'
 import { NODE_EXPORT_FIELDS, identityFilter, whereOf } from './base.js'
 import { LAYERS } from '../../shared/layers.js'
 import { charCount } from '../../shared/text-chars.js'
+import { contentHash } from '../tokenize.js'
 
 /**
  * hit_ids 解析成命中条数。
@@ -387,6 +388,46 @@ export const queryApi = {
       ${where.sql ? 'AND' : 'WHERE'} status='active' AND memory_type='episodic'
       ORDER BY created_at DESC LIMIT ?`).all(...where.params, Math.max(1, Math.min(50, Number(limit) || 20)))
     return rows
+  },
+
+  /**
+   * 反思出口同文去重（只读）：给一批正文，返回每条是否已存在于本分区 active 记忆或待审候选。
+   *
+   * 为什么必须有这道查询：writer/decide 只比 active nodes，同文候选（writes.action='CANDIDATE'）
+   * 不在它的候选集里，于是同一事实会被反复提炼成重复候选；判重/准入是封板面，只能在出口补
+   * 「候选落库前」这一道只读判据。正文判据与存储层同一 contentHash（normalize 后 sha256）。
+   *
+   * 身份口径与 nodes 读取一致（`whereOf` 的 `(列='' OR 列=?)`）：共享分区已存在的正文也算重复。
+   * 空正文一律 false（空串哈希会与空 after_text 假命中）。
+   *
+   * @param {string[]} texts 待写正文
+   * @param {{ identity?: Identity }} [opts]
+   * @returns {Promise<boolean[]>} 与 texts 等长；true=已存在（同文），调用方应跳过写入
+   */
+  async existingTextFlags(texts, opts = {}) {
+    const list = Array.isArray(texts) ? texts.map((text) => String(text ?? '')) : []
+    if (list.length === 0) return []
+    const hashes = list.map((text) => (text ? contentHash(text) : ''))
+    const db = this._db()
+    const wanted = [...new Set(hashes.filter(Boolean))]
+    const hit = new Set()
+    if (wanted.length > 0) {
+      const nodeWhere = whereOf(opts?.identity, [
+        ["status='active'", []],
+        [`text_hash IN (${wanted.map(() => '?').join(',')})`, wanted],
+      ])
+      for (const row of db.prepare(`SELECT text_hash FROM nodes${nodeWhere.sql}`).all(...nodeWhere.params)) {
+        hit.add(String(row.text_hash || ''))
+      }
+    }
+    // 待审候选：writes 行只在审核前保留 after_text；正文按同一 contentHash 归一比较。
+    const writeWhere = whereOf(opts?.identity, [["action='CANDIDATE'", []]])
+    for (const row of db.prepare(`SELECT after_text FROM writes${writeWhere.sql}`).all(...writeWhere.params)) {
+      const text = String(row?.after_text ?? '')
+      if (!text) continue
+      hit.add(contentHash(text))
+    }
+    return hashes.map((hash) => Boolean(hash) && hit.has(hash))
   },
 
   /**

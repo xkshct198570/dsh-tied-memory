@@ -25,6 +25,7 @@ import { handleConfigSync } from './config-sync.js'
 import { handleWrap } from './wrap.js'
 import { handleConflicts } from './conflicts.js'
 import { handleInjectStatus } from './inject.js'
+import { renderAgentsPayload } from '../rules-routes/render-mirror.js'
 
 const REMOTE_READ_POST = new Set([`${PREFIX}/search`, `${PREFIX}/recall-test`])
 // 远端（allowRemote）放开的只有"面板浏览"语义：search/recall 与列表。
@@ -199,12 +200,35 @@ export function createRoutes({
     const validatedIdentityOverride = createValidatedIdentityOverride({
       identity, canOverrideIdentity, requestIdentity, identityState,
     })
+    /**
+     * 配置保存后的领域副作用（唯一一处）：摘要预算 `rules.summaryBudgetChars` 是**渲染时读取**的，
+     * 只存值不重渲染 AGENTS，文件里的摘要仍是旧预算——面板显示已保存、实际摘要没变。
+     * 只在本次确实提交了该叶子时同步重渲染一次（幂等；失败只记日志，不把配置保存拖红）。
+     * @param {{patch?:object, config?:object}} args
+     * @returns {object|null} renderAgentsPayload 的结果（面板/契约测试可观察）
+     */
+    const afterConfigSave = ({ patch, config: cfg } = {}) => {
+      const submitted = patch && patch.rules && typeof patch.rules === 'object'
+        && Object.prototype.hasOwnProperty.call(patch.rules, 'summaryBudgetChars')
+      if (!submitted) return null
+      try {
+        const out = renderAgentsPayload({ config: cfg, log })
+        const code = String(out?.code || out?.error || '')
+        if (out && out.ok === false && !['rules_disabled', 'render_disabled', 'no_markers'].includes(code)) {
+          log(`[whale-memory] agents re-render after budget save skipped: ${code || 'unknown'}`)
+        }
+        return out
+      } catch (err) {
+        log(`[whale-memory] agents re-render after budget save fail-open: ${err?.message || err}`)
+        return null
+      }
+    }
     const groupCtx = {
       req, res, path, method: req.method, config, backend, identity, traceId, log, ctx, wrap, reflect, keeper,
       identityView, identityState, requestIdentity, identityParams, withRequestWorkspace,
       identityOverride: canOverrideIdentity, validatedIdentityOverride,
       runtimeIdentity: runtimeIdentityOf(identityState),
-      backendView, backendOutbox, migrationView,
+      backendView, backendOutbox, migrationView, afterConfigSave,
       sendJson: (r, status, payload) => { sendJson(r, status, payload); return true },
       sendMethodNotAllowed: (r, allow) => { sendMethodNotAllowed(r, allow); return true },
     }
