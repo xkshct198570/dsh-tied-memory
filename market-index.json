@@ -440,6 +440,24 @@
       },
       "versions": [
         {
+          "version": "0.6.1",
+          "publishTimestamp": 1797154574,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xkshct198570/dsh-persona-hub.git",
+            "commit": "2ae623eab9649dd03883fb298a26766ab92d2dd7"
+          }
+        },
+        {
+          "version": "0.6.0",
+          "publishTimestamp": 1796482829,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/xkshct198570/dsh-persona-hub.git",
+            "commit": "38ba5fc1880fa9884be09c9591ea47845fcc2dd1"
+          }
+        },
+        {
           "version": "0.5.4",
           "publishTimestamp": 1795805848,
           "source": {
