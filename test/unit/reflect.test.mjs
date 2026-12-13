@@ -513,3 +513,34 @@ test('并发自动触发：素材查询 await 后重查队列，只入队一份�
     assert.equal(keeper.enqueued.length, 1)
   } finally { sched.dispose() }
 })
+
+test('手动反思执行期间来了新 episode：不得用触发时快照盖掉实读进度', async () => {
+  const { ctx } = fakeCtx()
+  const keeper = fakeKeeper()
+  const items = [{ id: 'e1', created_at: 100 }]
+  const backend = {
+    async listEpisodic() { return items.slice() },
+    async write() { return { ok: true, action: 'ADD' } },
+    async existingTextFlags(texts) { return texts.map(() => false) },
+  }
+  // 模拟 keeper.runNow：先入队/执行，执行前素材又多了一条（触发时快照 H1，实读 H2）。
+  keeper.runNow = async (kind, payload) => {
+    items.push({ id: 'e2', created_at: 200 })
+    const handler = keeper.registered.get(kind)
+    const result = await handler(payload, { log: () => {}, now: () => Date.now() / 1000 })
+    return { state: 'done', result }
+  }
+  const llm = { async *stream() { yield { type: 'text-delta', text: '[]' } } }
+  const sched = installReflectScheduler(ctx, {
+    backend, config: baseConfig(), getLlm: () => llm, getSelection: () => ({ provider: 'p', model: 'm' }),
+    keeper, log: () => {},
+  })
+  try {
+    const manual = await sched.trigger({ identity, sessionId: 's1', reason: 'manual' })
+    assert.equal(manual.ok, true)
+    // 下一次自动触发必须认识「实读的新素材已整理过」：素材 H2 与进度一致 → 跳过。
+    const next = await sched.scheduleAuto({ identity, reason: 'idle' })
+    assert.deepEqual(next, { ok: false, reason: 'material_unchanged', material: 2 })
+    assert.equal(keeper.enqueued.filter((item) => item.kind === 'reflect').length, 0, '不得多入队一次')
+  } finally { sched.dispose() }
+})

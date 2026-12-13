@@ -526,9 +526,9 @@ export function installReflectScheduler(ctx, {
       if (got?.skipped === 'busy') return { ok: false, reason: 'busy' }
       if (got?.deferred) return { ok: false, reason: 'deferred', deferred: got.deferred }
       if (got?.state === 'failed') return { ok: false, reason: 'reflect_error', error: got.last_error || '' }
-      const result = got?.result && typeof got.result === 'object' ? got.result : { ok: got?.state === 'done' }
-      if (result?.ok === true && materialHash) lastMaterial.set(identityKeyOf(ident), materialHash)
-      return result
+      // 不在这里回写 lastMaterial：run() 已用「实读素材」的哈希更新过（入队后又来新 episode 时，
+      // 用触发时快照回写会把真实进度盖旧，下一次自动触发就会多跑一遍）。
+      return got?.result && typeof got.result === 'object' ? got.result : { ok: got?.state === 'done' }
     }
     if (running) return { ok: false, reason: 'busy' }
     running = true
