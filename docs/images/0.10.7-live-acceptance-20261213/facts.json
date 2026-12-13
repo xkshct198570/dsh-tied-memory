@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-13",
+  "restart": { "dsh_pid": 95872, "started": "13:52:16", "plugin_dir_version": "0.10.7" },
+  "inject_status_step1": {
+    "turn": 2, "step": 1, "rulesChars": 319, "recallChars": 68,
+    "profileChars": 0, "noticeChars": 0, "totalChars": 387
+  },
+  "session_log_step1": {
+    "rulesChars": 319, "recallChars": 68,
+    "note": "规则段=【规则·】各行；召回段=【你想到的旧事】三条（text 为空的历史条目），码点逐段相等"
+  },
+  "panel_row": "Last injection: rules 319 · recall 0 · profile 0 · total 319 chars · turn 2 / step 17",
+  "panel_vs_api": "面板数字与同一时刻 GET /inject/status 完全一致（step 17：319/0/0/0/319）",
+  "budgets": {
+    "default_read": { "injectChars": 600, "summaryBudgetChars": 6000 },
+    "save_inject_620": "200 -> 回读 620",
+    "invalid_inject_9999": "501 config_save_failed（面板侧 bounds 校验会先拦，UI 不会提交；直接 API 无 invalid_config 细码）",
+    "summary_5500_and_restore": "200 + agents.changed=false；恢复 6000 后 AGENTS sha256 与改前一致",
+    "final_read": { "injectChars": 600, "summaryBudgetChars": 6000 }
+  },
+  "memory": {
+    "candidates_before_review": 39,
+    "candidates_after_review": 0,
+    "reject_reasons": "duplicate_existing / status_only",
+    "nodes": 952, "active": 862, "edges": 5628
+  }
+}
