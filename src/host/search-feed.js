@@ -104,7 +104,7 @@ export function installSearchFeed(ctx, {
       const ttl = num(config?.write?.searchTtlHours, 24)
       const header = exec?.agent?.session?.header
       if (isDelegatedHeader(header)) return
-      const ident = sessionIdentityOf({ header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState })
+      const ident = sessionIdentityOf({ header, sessionId: exec?.agent?.session?.id, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState })
       if (!ident.ok) {
         if (!skippedIdentity) {
           skippedIdentity = true

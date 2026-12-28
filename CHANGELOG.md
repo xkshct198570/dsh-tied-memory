@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.9 — 2026-12-29（身份提示会话级）
+
+- **会话级 identity hint**：`whaleMemory.setIdentityHint(hint,{sessionId})` / `clearIdentityHint({sessionId})`；同会话优先、无会话 hint 回落全局；无 sessionId 旧调用保持全局兼容；清会话不影响全局与其他会话。
+- **全消费点接 sessionId**：hook pre-step、首轮画像、`memory_*` 工具、会话采集/收尾、反思触发、搜索反哺均按当前会话取 hint；`sessionIdentityOf` 支持可选 sessionId 并保持零参调用兼容。
+- **身份配置不再混入全局 hint**：`getIdentityCfg` 只返回 Config identity，显式 hint 统一由 `resolveIdentity` 接收，避免会话/控制面串身份。
+- **测试**：新增会话 hint 优先级/回落/并发隔离/清理与采集透传/有界淘汰/能力标志用例；基线 1469 pass → 1478 pass（skip 1，fail 0）。
+- schema 仍 **v9**（无迁移）；live 换装后需重启 DSH 生效。
+
 ## 0.10.8 — 2026-12-13（反思触发快照回写修复）
 
 - **修复**：手动「立即反思」在触发快照与执行之间（秒级窗口）若又来了新 episode，`trigger` 的收尾回写会用触发时的旧 `materialHash` 盖掉 `run()` 实读的新进度 → 下一次自动触发会多跑一次反思（只多一次模型调用，出口去重仍保证不新增重复候选）。现在只由 `run()` 按**实读素材**更新进度，`trigger` 不再回写。

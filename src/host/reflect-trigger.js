@@ -38,8 +38,8 @@ export function installReflectTrigger({
   const states = new Map()
   let disposed = false
 
-  const identityOf = (header) => sessionIdentityOf({
-    header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
+  const identityOf = (header, sid) => sessionIdentityOf({
+    header, sessionId: sid, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
   })
 
   /**
@@ -55,7 +55,7 @@ export function installReflectTrigger({
     const steps = state.steps.size
     if (steps < MIN_TOOL_STEPS) return
     state.lastEvaluated = turn
-    const ident = identityOf(header)
+    const ident = identityOf(header, sid)
     if (!ident.ok) {
       log(`[whale-memory] reflect trigger turn=${turn} steps=${steps} skip=identity_required`)
       return

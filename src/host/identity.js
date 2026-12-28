@@ -178,26 +178,28 @@ export function isDelegatedHeader(header) {
  *
  * @param {{
  *   header: object|null|undefined,
+ *   sessionId?: string,
  *   getIdentityCfg: () => any,
- *   getIdentityHint: () => object|null|undefined,
+ *   getIdentityHint: (sessionId?: string) => object|null|undefined,
  *   getHostUserId: () => string,
  *   getHostIdentityState?: () => HostState | { phase: HostState },
  * }} deps
  * @returns {{ ok: true, identity: Identity, sources?: object } | { ok: false, error: 'identity_required' }}
  */
-export function sessionIdentityOf({ header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState }) {
+export function sessionIdentityOf({ header, sessionId, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState }) {
   const sessionWorkspace = header ? deriveWorkspace(header) : ''
   // reason 是诊断字段（B11）：只用于日志/面板说明，不参与任何写/读授权判断。
   if (!header) return { ok: false, error: 'identity_required', reason: 'no_header' }
   if (!sessionWorkspace) return { ok: false, error: 'identity_required', reason: 'no_cwd' }
-  const hostUserId = typeof getHostUserId === 'function' ? String(getHostUserId() || '') : ''
-  const hostState = typeof getHostIdentityState === 'function' ? getHostIdentityState() : undefined
+  // 无 sessionId 时保持零参调用（旧 getter 签名兼容）；有则按会话取 hint、无条目回落全局。
+  const sid = typeof sessionId === 'string' || typeof sessionId === 'number' || typeof sessionId === 'bigint' ? String(sessionId).trim() : ''
+  const hint = typeof getIdentityHint === 'function' ? (sid ? getIdentityHint(sid) : getIdentityHint()) : null
   const resolved = resolveIdentity(
     typeof getIdentityCfg === 'function' ? getIdentityCfg() : undefined,
-    typeof getIdentityHint === 'function' ? getIdentityHint() : null,
-    hostUserId,
+    hint,
+    typeof getHostUserId === 'function' ? String(getHostUserId() || '') : '',
     sessionWorkspace,
-    hostState,
+    typeof getHostIdentityState === 'function' ? getHostIdentityState() : undefined,
   )
   if (!resolved?.ok) {
     return { ok: false, error: 'identity_required', reason: resolved?.reason || 'identity_unavailable' }

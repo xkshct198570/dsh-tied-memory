@@ -14,6 +14,7 @@ import { installSearchFeed } from './src/host/search-feed.js'
 import { installMemoryTools } from './src/host/tools.js'
 import { installIdentitySource } from './src/host/identity-source.js'
 import { sessionIdentityOf } from './src/host/identity.js'
+import { identityHintOf, normalizeHintSessionId, setSessionHint } from './src/host/identity-hint.js'
 import { installConfigMigration } from './src/host/config-migration.js'
 import { installReflectScheduler } from './src/core/reflect.js'
 import { installReflectTrigger } from './src/host/reflect-trigger.js'
@@ -62,9 +63,10 @@ export function createBackendProxy(ref) {
 
 /**
  * 对外 `whaleMemory` service（架构书 §12.2）：记忆统计、分区、后端注册、缓存失效、身份提示。
- * @param {{ ctx: any, backendRef: { current: any }, getHook?: () => any, identityState?: { hint: any }, log?: (line:string)=>void }} deps
+ * @param {{ ctx: any, backendRef: { current: any }, getHook?: () => any,
+ *   identityState?: { hint: any, sessionHints?: Map<string, any> }, log?: (line:string)=>void }} deps
  */
-export function createWhaleMemoryService({ ctx, backendRef, getHook = () => null, identityState = { hint: null }, log = () => {} }) {
+export function createWhaleMemoryService({ ctx, backendRef, getHook = () => null, identityState = { hint: null, sessionHints: new Map() }, log = () => {} }) {
   const service = {
     /** stats 失败一律 fail-open 返回 null，绝不把异常抛给调用方插件。 */
     async stats() {
@@ -120,12 +122,36 @@ export function createWhaleMemoryService({ ctx, backendRef, getHook = () => null
       }
     },
 
-    setIdentityHint(hint) {
-      identityState.hint = hint && typeof hint === 'object' ? hint : null
+    /**
+     * 设置身份提示：带 sessionId 只写该会话（空/非法 sessionId 按全局兼容）；
+     * 无 sessionId 写全局（旧行为不变）。hint 非对象按 null 处理；会话 hint 设 null 等同删除该会话条目。
+     * @param {any} hint
+     * @param {{ sessionId?: unknown }} [options]
+     */
+    setIdentityHint(hint, options = {}) {
+      const sid = normalizeHintSessionId(options?.sessionId)
+      const next = hint && typeof hint === 'object' ? hint : null
+      if (sid) {
+        setSessionHint(identityState, sid, next, log)
+        return
+      }
+      identityState.hint = next
     },
-    clearIdentityHint() {
+    /**
+     * 清身份提示：带 sessionId 只删该会话条目（其他会话与全局不受影响）；无 sessionId 清全局。
+     * @param {{ sessionId?: unknown }} [options]
+     */
+    clearIdentityHint(options = {}) {
+      const sid = normalizeHintSessionId(options?.sessionId)
+      if (sid) {
+        if (identityState.sessionHints instanceof Map) identityState.sessionHints.delete(sid)
+        return
+      }
       identityState.hint = null
     },
+    // 显式能力标志：上层调用方据此判断能否安全传 {sessionId}；
+    // 旧版鲸忆没有此标志，调用方不得把会话 hint 写成全局。
+    supportsSessionIdentityHint: true,
   }
 
   if (ctx && typeof ctx.provide === 'function') ctx.provide('whaleMemory', service)
@@ -289,9 +315,10 @@ export function apply(ctx, config) {
   }
 
   // 外部角色插件可选的"身份提示"：A 只存 role_id/workspace/user_id，不理解角色语义。
-  const identityState = { hint: null }
-  const getIdentityCfg = () => (identityState.hint ? { ...config?.identity, ...identityState.hint } : config?.identity)
-  const getIdentityHint = () => identityState.hint
+  // 会话级提示按 sessionId 隔离；无会话提示回落全局（控制面 routes 零参调用仍取全局）。
+  const identityState = { hint: null, sessionHints: new Map() }
+  const getIdentityCfg = () => config?.identity
+  const getIdentityHint = (sessionId) => identityHintOf(identityState, sessionId)
 
   // 身份 auto：宿主登录态 userId（5min TTL，getter 同步返回，永不阻塞召回）。
   const identitySource = installIdentitySource(ctx, { log })
@@ -417,8 +444,8 @@ export function apply(ctx, config) {
   if (wrap.supported) {
     captureRef.current = installSessionCapture(ctx, {
       config, log,
-      getIdentity: (header) => sessionIdentityOf({
-        header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
+      getIdentity: (header, sessionId) => sessionIdentityOf({
+        header, sessionId, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
       }),
       onTrigger: wrap.onTrigger,
       canTriggerAuto: wrap.canAutoTrigger,

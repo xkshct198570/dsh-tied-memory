@@ -98,7 +98,7 @@ function wrapCfg(config) {
  * @param {{ on:Function, effect?:Function }} ctx 宿主上下文（只用到事件总线）
  * @param {{
  *   config:any, log?:(line:string)=>void,
- *   getIdentity:(header:any)=> {ok:boolean, identity?:{userId:string,roleId:string,workspace:string}, error?:string},
+ *   getIdentity:(header:any, sessionId?:string)=> {ok:boolean, identity?:{userId:string,roleId:string,workspace:string}, error?:string},
  *   onTrigger:(input:{sessionId:string,trigger:string,material:any,identity:any,header:any,
  *     hash:string,now:number}) => Promise<{ok:boolean,reason?:string,runId?:number,existing?:boolean}>,
  *   canTriggerAuto?:() => {ok:boolean,reason?:string},
@@ -348,7 +348,7 @@ export function installSessionCapture(ctx, {
       && now() - rec.lastTriggeredAt < 60 * 60 * 1000) {
       return { ok: false, reason: 'same_material' }
     }
-    const ident = getIdentity(rec.header)
+    const ident = getIdentity(rec.header, rec.id)
     if (!ident || ident.ok === false) return { ok: false, reason: ident?.error || 'identity_required' }
     runningFlush += 1
     try {

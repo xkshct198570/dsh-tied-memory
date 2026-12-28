@@ -71,7 +71,7 @@ export function renderProfile(groups, budget = PROFILE_CHAR_BUDGET) {
  *   ctx: any,
  *   backend: any,
  *   getIdentityCfg: () => any,
- *   getIdentityHint: () => object|null|undefined,
+ *   getIdentityHint: (sessionId?: string) => object|null|undefined,
  *   getHostUserId: () => string,
  *   log?: (line: string) => void,
  * }} deps
@@ -134,7 +134,7 @@ export function installProfileContext({
     if (isDelegatedHeader(agent?.session?.header)) return
     if (payload?.signal?.aborted) return
     const ident = sessionIdentityOf({
-      header: agent?.session?.header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
+      header: agent?.session?.header, sessionId: sid, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
     })
     if (!ident.ok) return
     let text = ''

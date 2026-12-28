@@ -292,7 +292,7 @@ function withTimeout(promise, ms) {
 
 /**
  * @param {any} ctx
- * @param {{ backend: any, config: any, getIdentityCfg?: () => any, getIdentityHint?: () => any,
+ * @param {{ backend: any, config: any, getIdentityCfg?: () => any, getIdentityHint?: (sessionId?: string) => any,
  *   getHostUserId?: () => string, getHostIdentityState?: () => string, log?: (s:string)=>void }} deps
  * @returns {{ cache: Map<string,{text:string,exp:number}>, dispose: () => void,
  *   invalidateRulesCache: () => number }}
@@ -685,7 +685,7 @@ export function installHook(ctx, {
       const sid = String(sessionId)
       // 会话身份唯一判据（架构书 §5.5.1）：缺 cwd / 宿主身份 pending·empty / 子代理 → 跳过。
       const ident = sessionIdentityOf({
-        header: agent?.session?.header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
+        header: agent?.session?.header, sessionId: sid, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
       })
       if (!ident.ok) {
         // 不静默：身份未定是状态而非"没有记忆"，每会话只打一次（防止每步刷屏）。

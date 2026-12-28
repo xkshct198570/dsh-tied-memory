@@ -26,7 +26,7 @@ const REASON_LIMIT = 200
 
 /**
  * 一个工具集合的运行时上下文（身份/限次/策略只在这一处取值）。
- * @param {{ backend: any, config: any, getIdentityCfg: () => any, getIdentityHint: () => any,
+ * @param {{ backend: any, config: any, getIdentityCfg: () => any, getIdentityHint: (sessionId?: string) => any,
  *   getHostUserId: () => string, limiter: ReturnType<typeof createWriteRateLimiter> }} deps
  */
 function makeContext(deps) {
@@ -42,6 +42,8 @@ function makeContext(deps) {
    * 为什么先查会话 cwd：resolveIdentity 在 auto 模式恒 ok；cfg.identity.workspace 非空时
    * 缺 cwd 会回落成 config 分区（'web'），等于把不同工作区混成一个分区。
    */
+  const sessionOf = (exec) => String(exec?.agent?.session?.id ?? '')
+
   const identityOf = (exec) => {
     const header = exec?.agent?.session?.header
     // 执行期兜底（2026-11-27 live 实测：子代理的工具集仍含 memory_* 且可执行，
@@ -52,13 +54,11 @@ function makeContext(deps) {
     if (value(config?.tools?.enabled) === false) throw toolError(TOOL_ERROR.TOOLS_DISABLED)
     // 会话身份判据与首轮画像共用 identity.sessionIdentityOf（同一判据一处实现）。
     const got = sessionIdentityOf({
-      header, getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
+      header, sessionId: sessionOf(exec), getIdentityCfg, getIdentityHint, getHostUserId, getHostIdentityState,
     })
     if (!got.ok) throw toolError(TOOL_ERROR.IDENTITY_REQUIRED)
     return got.identity
   }
-
-  const sessionOf = (exec) => String(exec?.agent?.session?.id ?? '')
 
   /**
    * 写工具入口：只判定、不占额（B12）。
@@ -124,7 +124,7 @@ function updateFailure(error) {
 /**
  * 五工具定义（纯装配：不注册、不监听；便于测试直接执行并校验 output schema）。
  *
- * @param {{ backend: any, config: any, getIdentityCfg: () => any, getIdentityHint: () => any,
+ * @param {{ backend: any, config: any, getIdentityCfg: () => any, getIdentityHint: (sessionId?: string) => any,
  *   getHostUserId: () => string, limiter: ReturnType<typeof createWriteRateLimiter> }} deps
  * @returns {import('@deepseek-ai/dsh-tools').ToolDefinition[]}
  */
@@ -335,7 +335,7 @@ export function createMemoryToolDefinitions(deps) {
  * - `tools.enabled=false` → 不出现在工具集；
  * - 子代理会话（header.origin==='subagent'）→ 不出现在工具集（子代理没有可裁定的 owner，与召回/收尾同口径）。
  *
- * @param {{ ctx: any, backend: any, config: any, getIdentityCfg: () => any, getIdentityHint: () => any,
+ * @param {{ ctx: any, backend: any, config: any, getIdentityCfg: () => any, getIdentityHint: (sessionId?: string) => any,
  *   getHostUserId: () => string, log?: (line: string) => void }} args
  * @returns {{ dispose: () => void, definitions: Array<object> }}
  */
