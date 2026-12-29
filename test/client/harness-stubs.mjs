@@ -39,6 +39,7 @@ export function createFetchStub(config, extra = {}) {
     if (isPost && path.endsWith('/wrap')) {
       return respond(extra.wrapPost || { status: 200, body: { ok: true, runId: 9, state: 'queued' } })
     }
+    if (isPost && path.endsWith('/write/review')) return respond(extra.reviewPost || { status: 200, body: { ok: true, id: 'n-review-test' } })
     const body = path.endsWith('/config')
       ? (extra.configBody || { ok: true, config })
       : path.endsWith('/stats') && extra.stats
@@ -47,14 +48,11 @@ export function createFetchStub(config, extra = {}) {
         ? extra.wrapStatus
         : path.includes('/wrap/sessions')
           ? (extra.wrapSessions || { ok: true, items: [], auto: { enabled: false, idleMinutes: 10 } })
-          : path.includes('/wrap/report') && extra.wrapReport
-            ? extra.wrapReport
-            : path.endsWith('/recall-test') && extra.recallTest
-              ? extra.recallTest
-              : path.includes('/conflicts') && extra.conflicts
-                ? extra.conflicts
-                : path.includes('/inject/status') && extra.injectStatus
-                ? extra.injectStatus
+          : path.includes('/wrap/report') && extra.wrapReport ? extra.wrapReport
+            : path.endsWith('/recall-test') && extra.recallTest ? extra.recallTest
+              : path.includes('/conflicts') && extra.conflicts ? extra.conflicts
+                : path.includes('/writes') && extra.writes ? extra.writes
+                  : path.includes('/inject/status') && extra.injectStatus ? extra.injectStatus
               : path.includes('/evolution') && extra.evolution
                   ? extra.evolution
                   : /\/nodes\/[^/?]+/.test(path) && extra.nodeDetail

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.10 — 2026-12-30（审核弹层可见性修复）
+
+- **修复**：写入与关系页点候选「接受/拒绝」或冲突卡「去审阅」后，审核表单原先渲染在长候选列表末尾；候选上百行时表单出现在视口外，看起来点了没反应，失败原因也落在屏外。现在审核表单改为固定遮罩弹层（`role=dialog`、`aria-modal`，Esc/遮罩/关闭可收起，保存中禁止关闭），打开即在视口内可见。
+- **回执**：提交失败在弹层内以 `role=alert` 显示稳定错误码并保留弹层；提交成功收起弹层并显示视口内成功回执（4 秒自动收起）。
+- **测试**：新增 `test/client/writes-review-modal.test.mjs`（接受/去审阅打开固定弹层、失败留在弹层、成功收起并回执）；`npm test` pass 1482 / skip 1 / fail 0（基线 1482）。
+- schema 仍 **v9**（无迁移）；仅客户端 bundle 变化，live 换装后刷新页面/HMR 即可生效。
+
 ## 0.10.9 — 2026-12-29（身份提示会话级）
 
 - **会话级 identity hint**：`whaleMemory.setIdentityHint(hint,{sessionId})` / `clearIdentityHint({sessionId})`；同会话优先、无会话 hint 回落全局；无 sessionId 旧调用保持全局兼容；清会话不影响全局与其他会话。
